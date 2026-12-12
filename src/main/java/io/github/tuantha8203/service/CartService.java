@@ -5,6 +5,7 @@ import io.github.tuantha8203.model.Coupon;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.repository.CartRepository;
 import io.github.tuantha8203.repository.CouponRepository;
+import io.github.tuantha8203.repository.OrderRepository;
 import io.github.tuantha8203.repository.ProductRepository;
 
 import java.time.LocalDate;
@@ -15,11 +16,14 @@ public class CartService {
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
     private final CouponRepository couponRepository;
+    private final OrderRepository orderRepository;
 
-    public CartService(CartRepository cartRepository, ProductRepository productRepository, CouponRepository couponRepository) {
+    public CartService(CartRepository cartRepository, ProductRepository productRepository,
+                       CouponRepository couponRepository, OrderRepository orderRepository) {
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
         this.couponRepository = couponRepository;
+        this.orderRepository = orderRepository;
     }
 
     public void addToCart(String customer, String sku, int quantity) {
@@ -62,6 +66,12 @@ public class CartService {
             }
             if (subtotal < coupon.getMinOrder()) {
                 throw new RuntimeException("COUPON_MIN_ORDER_NOT_MET");
+            }
+            if (orderRepository.countByCustomerAndCoupon(customer, couponCode) > 0) {
+                throw new RuntimeException("COUPON_ALREADY_USED");
+            }
+            if (orderRepository.countByCoupon(couponCode) >= coupon.getMaxUses()) {
+                throw new RuntimeException("COUPON_USAGE_LIMIT_REACHED");
             }
             if (coupon.getType().equals("PERCENT")) {
                 // discount chính là số tiền được giảm
