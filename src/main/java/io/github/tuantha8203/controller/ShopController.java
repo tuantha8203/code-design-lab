@@ -1,5 +1,6 @@
 package io.github.tuantha8203.controller;
 
+import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.service.*;
 
 public class ShopController {
@@ -25,6 +26,21 @@ public class ShopController {
         if (parts[0].equals("payment") && parts[1].equals("set")) {
             paymentService.setMode(parts[2]);
             return "OK payment " + parts[2];
+        }
+        if (parts[0].equals("product") && parts[1].equals("add")) {
+            String sku = parts[2];
+            String name = parts[3];
+            long price = Long.parseLong(parts[4]);
+            int stock = Integer.parseInt(parts[5]);
+            productService.addProduct(sku, name, price, stock);
+            return "OK product " + sku;
+        }
+        if (parts[0].equals("product") && parts[1].equals("show")) {
+            Product product = productService.getProduct(parts[2]);
+            if (product == null) {
+                return "ERROR PRODUCT_NOT_FOUND";
+            }
+            return product.getSku() + " " + product.getName() + " " + product.getPrice() + " " + product.getStock();
         }
         throw new UnsupportedOperationException("Chưa làm: " + command);
     }
