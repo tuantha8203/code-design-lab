@@ -23,10 +23,12 @@ public class ShopController {
 
     public String handle(String command) {
         String[] parts = command.split(" ");
+        // === PAYMENT ===
         if (parts[0].equals("payment") && parts[1].equals("set")) {
             paymentService.setMode(parts[2]);
             return "OK payment " + parts[2];
         }
+        // === PRODUCT ===
         if (parts[0].equals("product") && parts[1].equals("add")) {
             String sku = parts[2];
             String name = parts[3];
@@ -41,6 +43,33 @@ public class ShopController {
                 return "ERROR PRODUCT_NOT_FOUND";
             }
             return product.getSku() + " " + product.getName() + " " + product.getPrice() + " " + product.getStock();
+        }
+        // === CART ===
+        if (parts[0].equals("cart") && parts[1].equals("add")) {
+            String customer = parts[2];
+            String sku = parts[3];
+            int quantity = Integer.parseInt(parts[4]);
+            try {
+                cartService.addToCart(customer, sku, quantity);
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+            return "OK cart " + customer + " " + sku + " " + quantity;
+        }
+        if (parts[0].equals("cart") && parts[1].equals("remove")) {
+            String customer = parts[2];
+            String sku = parts[3];
+            cartService.removeFromCart(customer, sku);
+            return "OK cart " + customer + " " + sku + " removed";
+        }
+        if (parts[0].equals("cart") && parts[1].equals("show") && parts.length == 3) {
+            long[] result;
+            try {
+                result = cartService.showCart(parts[2]);
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+            return "subtotal=" + result[0] + "\n" + "discount=" + result[1] + "\n" + "shipping=" + result[2] + "\n" + "total=" + result[3];
         }
         throw new UnsupportedOperationException("Chưa làm: " + command);
     }
