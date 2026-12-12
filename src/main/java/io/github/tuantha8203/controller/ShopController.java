@@ -21,6 +21,11 @@ public class ShopController {
     }
 
     public String handle(String command) {
+        String[] parts = command.split(" ");
+        if (parts[0].equals("payment") && parts[1].equals("set")) {
+            paymentService.setMode(parts[2]);
+            return "OK payment " + parts[2];
+        }
         throw new UnsupportedOperationException("Chưa làm: " + command);
     }
 }
