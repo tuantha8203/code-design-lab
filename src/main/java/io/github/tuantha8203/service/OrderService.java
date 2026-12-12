@@ -45,6 +45,7 @@ public class OrderService {
 
         // 3. kiểm tra mã và tính discount
         long discount = 0;
+        boolean freeShip = false;
         if (couponCode != null) {
             Coupon coupon = couponRepository.findByCode(couponCode);
             if (coupon == null) {
@@ -72,10 +73,20 @@ public class OrderService {
                 if (discount > subtotal) {
                     discount = subtotal;
                 }
+            } else if (coupon.getType().equals("FREESHIP")) {
+                freeShip = true;
+            } else if (coupon.getType().equals("BUY2GET1")) {
+                for (CartItem item : items) {
+                    Product product = productRepository.findBySku(item.getSku());
+                    discount += (item.getQuantity() / 3) * product.getPrice();
+                }
             }
         }
 
         long shipping = 30000;
+        if (freeShip) {
+            shipping = 0;
+        }
         long total = subtotal - discount + shipping;
 
         // 4. thanh toán

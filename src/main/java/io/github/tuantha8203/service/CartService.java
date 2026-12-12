@@ -51,6 +51,7 @@ public class CartService {
             subtotal += product.getPrice() * item.getQuantity();
         }
         long discount = 0;
+        boolean freeShip = false;
         if (couponCode != null) {
             Coupon coupon = couponRepository.findByCode(couponCode);
             if (coupon == null) {
@@ -75,9 +76,25 @@ public class CartService {
                 if (discount > subtotal) {
                     discount = subtotal;
                 }
+            } else if (coupon.getType().equals("FREESHIP")) {
+                freeShip = true;
+            } else if (coupon.getType().equals("BUY2GET1")) {
+                for (CartItem item : items) {
+                    // Mua 2 tặng 1 nghĩa là
+                    // Ví dụ: gía sản phẩm là 100.000VND/sản phẩm
+                    // Mua 2 -> 2/3 = 0 -> discount = 0 * price
+                    // Mua 3 -> 3/3 = 1 -> discount = 1 * price
+                    // Mua 5 -> 5/3 = 1 -> discount = 1 * price
+                    // Mua 6 -> 6/3 = 2 -> discount = 2 * price
+                    Product product = productRepository.findBySku(item.getSku());
+                    discount += (item.getQuantity() / 3) * product.getPrice();
+                }
             }
         }
         long shipping = 30000;
+        if (freeShip) {
+            shipping = 0;
+        }
         long total = subtotal - discount + shipping;
         return new long[]{subtotal, discount, shipping, total};
     }
