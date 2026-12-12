@@ -94,4 +94,16 @@ public class OrderRepository {
             throw new RuntimeException(e);
         }
     }
+
+    public void updateStatus(long id, String status) {
+        String sql = "UPDATE orders SET status = ? WHERE id = ?";
+        try (Connection connection = database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, status);
+            statement.setLong(2, id);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
 }

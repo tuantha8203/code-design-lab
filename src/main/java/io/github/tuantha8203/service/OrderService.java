@@ -102,6 +102,22 @@ public class OrderService {
         return order;
     }
 
+    public void shipOrder(long id) {
+        Order order = orderRepository.findById(id);
+        if (order == null) {
+            throw new RuntimeException("ORDER_NOT_FOUND");
+        }
+        orderRepository.updateStatus(id, "SHIPPING");
+    }
+
+    public void completeOrder(long id) {
+        Order order = orderRepository.findById(id);
+        if (order == null) {
+            throw new RuntimeException("ORDER_NOT_FOUND");
+        }
+        orderRepository.updateStatus(id, "COMPLETED");
+    }
+
     public Order getOrder(long id) {
         return orderRepository.findById(id);
     }

@@ -116,6 +116,25 @@ public class ShopController {
             return "order " + order.getId() + " " + order.getCustomer() + " "
                     + order.getStatus() + " total=" + order.getTotal();
         }
+        if (parts[0].equals("order") && parts[1].equals("ship")) {
+            long id = Long.parseLong(parts[2]);
+            try {
+                orderService.shipOrder(id);
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+            return "OK order " + id + " SHIPPING";
+        }
+
+        if (parts[0].equals("order") && parts[1].equals("complete")) {
+            long id = Long.parseLong(parts[2]);
+            try {
+                orderService.completeOrder(id);
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+            return "OK order " + id + " COMPLETED";
+        }
         throw new UnsupportedOperationException("Chưa làm: " + command);
     }
 }
