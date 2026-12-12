@@ -8,21 +8,21 @@ bao nhiêu chỗ, có dễ sót không.
 
 ## Bảng tổng hợp
 
-| CR                                               | Số file sửa / thêm (thô → sau) | Số chỗ phải sửa (thô → sau) | Bug / rủi ro (thô → sau)            | Smell nhận ra                                                            |
-|--------------------------------------------------|--------------------------------|-----------------------------|-------------------------------------|--------------------------------------------------------------------------|
-| [CR1](cr/01-CR1-them-ma-freeship-va-buy2get1.md) | 2 file code + 1 test →         | 6 →                         | 1 (lệch `cart show` / `checkout`) → | Shotgun Surgery, Duplicated Code, Switch Statements, Primitive Obsession |
-| CR2                                              |                                |                             |                                     |                                                                          |
-| CR3                                              |                                |                             |                                     |                                                                          |
-| CR4                                              |                                |                             |                                     |                                                                          |
-| CR5                                              |                                |                             |                                     |                                                                          |
-| CR6                                              |                                |                             |                                     |                                                                          |
-| CR7                                              |                                |                             |                                     |                                                                          |
-| CR8                                              |                                |                             |                                     |                                                                          |
-| CR9                                              |                                |                             |                                     |                                                                          |
-| CR10                                             |                                |                             |                                     |                                                                          |
-| CR11                                             |                                |                             |                                     |                                                                          |
-| CR12                                             |                                |                             |                                     |                                                                          |
-| CR13                                             |                                |                             |                                     |                                                                          |
+| CR                                                        | Số file sửa / thêm (thô → sau) | Số chỗ phải sửa (thô → sau) | Bug / rủi ro (thô → sau)            | Smell nhận ra                                                            |
+|-----------------------------------------------------------|--------------------------------|-----------------------------|-------------------------------------|--------------------------------------------------------------------------|
+| [CR1](cr/01-CR1-them-ma-freeship-va-buy2get1.md)          | 2 file code + 1 test →         | 6 →                         | 1 (lệch `cart show` / `checkout`) → | Shotgun Surgery, Duplicated Code, Switch Statements, Primitive Obsession |
+| [CR2](cr/02-CR2-dong-bo-luat-ma-cart-show-va-checkout.md) | 2 file code + 1 test →         | 5 →                         | 0 bug; luật vẫn 2 bản sao →         | Duplicated Code, Shotgun Surgery, Inappropriate Intimacy                 |
+| CR3                                                       |                                |                             |                                     |                                                                          |
+| CR4                                                       |                                |                             |                                     |                                                                          |
+| CR5                                                       |                                |                             |                                     |                                                                          |
+| CR6                                                       |                                |                             |                                     |                                                                          |
+| CR7                                                       |                                |                             |                                     |                                                                          |
+| CR8                                                       |                                |                             |                                     |                                                                          |
+| CR9                                                       |                                |                             |                                     |                                                                          |
+| CR10                                                      |                                |                             |                                     |                                                                          |
+| CR11                                                      |                                |                             |                                     |                                                                          |
+| CR12                                                      |                                |                             |                                     |                                                                          |
+| CR13                                                      |                                |                             |                                     |                                                                          |
 
 ## Chi tiết từng CR
 
@@ -30,3 +30,4 @@ Mỗi CR một file trong [`cr/`](cr/): yêu cầu, giải pháp tự nghĩ trư
 chỗ phải sửa, kết quả trên bản thô và sau refactor.
 
 - [CR1 — Thêm mã FREESHIP và BUY2GET1](cr/01-CR1-them-ma-freeship-va-buy2get1.md)
+- [CR2 — Đồng bộ luật áp mã giữa `cart show` và `checkout`](cr/02-CR2-dong-bo-luat-ma-cart-show-va-checkout.md)
