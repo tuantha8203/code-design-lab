@@ -21,7 +21,7 @@ public class Main {
         PaymentService paymentService = new PaymentService();
         EmailService emailService = new EmailService();
         ProductService productService = new ProductService(productRepository);
-        CartService cartService = new CartService(cartRepository, productRepository);
+        CartService cartService = new CartService(cartRepository, productRepository, couponRepository);
         CouponService couponService = new CouponService(couponRepository);
         OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, couponRepository, paymentService, emailService);
         ReportService reportService = new ReportService(orderRepository);

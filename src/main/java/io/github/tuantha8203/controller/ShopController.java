@@ -3,6 +3,8 @@ package io.github.tuantha8203.controller;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.service.*;
 
+import java.time.LocalDate;
+
 public class ShopController {
 
     private final ProductService productService;
@@ -62,14 +64,31 @@ public class ShopController {
             cartService.removeFromCart(customer, sku);
             return "OK cart " + customer + " " + sku + " removed";
         }
-        if (parts[0].equals("cart") && parts[1].equals("show") && parts.length == 3) {
+        if (parts[0].equals("cart") && parts[1].equals("show")) {
+            String customer = parts[2];
+            String couponCode = null;
+            if (parts.length == 4) {
+                couponCode = parts[3];
+            }
             long[] result;
             try {
-                result = cartService.showCart(parts[2]);
+                result = cartService.showCart(customer, couponCode);
             } catch (RuntimeException e) {
                 return "ERROR " + e.getMessage();
             }
             return "subtotal=" + result[0] + "\n" + "discount=" + result[1] + "\n" + "shipping=" + result[2] + "\n" + "total=" + result[3];
+        }
+        // === COUPON ===
+        if (parts[0].equals("coupon") && parts[1].equals("add")) {
+            String code = parts[2];
+            String type = parts[3];
+            long value = Long.parseLong(parts[4]);
+            long maxDiscount = Long.parseLong(parts[5]);
+            LocalDate expiresOn = LocalDate.parse(parts[6]);
+            long minOrder = Long.parseLong(parts[7]);
+            int maxUses = Integer.parseInt(parts[8]);
+            couponService.addCoupon(code, type, value, maxDiscount, expiresOn, minOrder, maxUses);
+            return "OK coupon " + code;
         }
         throw new UnsupportedOperationException("Chưa làm: " + command);
     }
