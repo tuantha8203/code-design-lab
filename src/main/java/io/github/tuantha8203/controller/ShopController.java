@@ -113,8 +113,7 @@ public class ShopController {
             if (order == null) {
                 return "ERROR ORDER_NOT_FOUND";
             }
-            return "order " + order.getId() + " " + order.getCustomer() + " "
-                    + order.getStatus() + " total=" + order.getTotal();
+            return "order " + order.getId() + " " + order.getCustomer() + " " + order.getStatus() + " total=" + order.getTotal();
         }
         if (parts[0].equals("order") && parts[1].equals("ship")) {
             long id = Long.parseLong(parts[2]);
@@ -125,7 +124,6 @@ public class ShopController {
             }
             return "OK order " + id + " SHIPPING";
         }
-
         if (parts[0].equals("order") && parts[1].equals("complete")) {
             long id = Long.parseLong(parts[2]);
             try {
@@ -134,6 +132,19 @@ public class ShopController {
                 return "ERROR " + e.getMessage();
             }
             return "OK order " + id + " COMPLETED";
+        }
+        // === REPORT ===
+        if (parts[0].equals("report") && parts[1].equals("revenue")) {
+            return reportService.revenue(LocalDate.parse(parts[2]));
+        }
+        if (parts[0].equals("report") && parts[1].equals("top-products")) {
+            return reportService.topProducts(Integer.parseInt(parts[2]));
+        }
+        if (parts[0].equals("report") && parts[1].equals("discounts")) {
+            return reportService.discounts();
+        }
+        if (parts[0].equals("report") && parts[1].equals("export") && parts[2].equals("csv")) {
+            return reportService.exportCsv();
         }
         throw new UnsupportedOperationException("Chưa làm: " + command);
     }
