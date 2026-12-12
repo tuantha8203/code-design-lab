@@ -1,0 +1,372 @@
+package io.github.tuantha8203;
+
+import io.github.tuantha8203.config.AppConfig;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/*
+ * Test đầu-cuối cho giai đoạn 1. Test chỉ gọi ShopApp.handle(lệnh) và so chuỗi trả về,
+ * không biết gì về class bên trong, nên vẫn dùng được suốt giai đoạn 2.
+ *
+ * LỆNH                                                               KẾT QUẢ KHI THÀNH CÔNG
+ * product add <sku> <tên> <giá> <tồn kho>                            OK product <sku>
+ * product show <sku>                                                 <sku> <tên> <giá> <tồn kho>
+ * coupon add <mã> <PERCENT|FIXED> <giá trị> <giảm tối đa> <hạn dùng> <đơn tối thiểu> <số lượt>
+ *                                                                    OK coupon <mã>
+ * cart add <khách> <sku> <số lượng>                                  OK cart <khách> <sku> <số lượng>
+ * cart remove <khách> <sku>                                          OK cart <khách> <sku> removed
+ * cart show <khách> [mã]                                             subtotal=..\ndiscount=..\nshipping=..\ntotal=..
+ * checkout <khách> [mã]                                              OK order <id> total=<tổng>
+ * order show <id>                                                    order <id> <khách> <trạng thái> total=<tổng>
+ * order ship <id> / order complete <id>                              OK order <id> SHIPPING / COMPLETED
+ * report revenue <yyyy-MM-dd>                                        revenue <ngày> orders=<số đơn> total=<tổng>
+ * report top-products <n>                                            mỗi dòng: <sku> qty=<số lượng>
+ * report discounts                                                   mỗi dòng: <mã> uses=<lượt> discount=<tổng giảm>
+ * report export csv                                                  nội dung CSV
+ * payment set <ok|fail|random>                                       OK payment <ok|fail|random>
+ *
+ * QUY TẮC
+ * - Tiền là số nguyên VND. Tên sản phẩm là một từ, không có dấu cách.
+ * - Kết quả nhiều dòng nối bằng "\n", không có "\n" ở cuối.
+ * - Phí ship cố định 30000. Mã giảm giá chỉ giảm trên tạm tính (subtotal), không giảm phí ship.
+ * - PERCENT: giảm = subtotal * giá trị / 100, làm tròn xuống, không vượt "giảm tối đa" (0 = không giới hạn).
+ * - FIXED: giảm = giá trị, nhưng không vượt subtotal. Cột "giảm tối đa" ghi 0.
+ * - Mã còn hạn tới hết ngày hạn dùng. Đủ điều kiện khi subtotal >= đơn tối thiểu.
+ * - Thứ tự kiểm tra mã: NOT_FOUND -> EXPIRED -> MIN_ORDER_NOT_MET -> ALREADY_USED -> USAGE_LIMIT_REACHED.
+ * - Thanh toán thành công: đơn ở trạng thái PAID, trừ tồn kho, xóa giỏ, ghi một lượt dùng mã.
+ * - Thanh toán thất bại: không tạo đơn, không đổi gì cả.
+ * - Database mới thì id đơn hàng bắt đầu từ 1.
+ *
+ * MÃ LỖI (in ra "ERROR <mã>")
+ * PRODUCT_NOT_FOUND, OUT_OF_STOCK, CART_EMPTY, COUPON_NOT_FOUND, COUPON_EXPIRED,
+ * COUPON_MIN_ORDER_NOT_MET, COUPON_ALREADY_USED, COUPON_USAGE_LIMIT_REACHED,
+ * PAYMENT_FAILED, ORDER_NOT_FOUND, UNKNOWN_COMMAND
+ */
+class MainE2ETest {
+
+    private static final String FUTURE = "2099-12-31";
+    private static final String PAST = "2000-01-01";
+    private static final String TODAY = LocalDate.now().toString();
+
+    private static final String DB_URL = AppConfig.dbUrl();
+    private static final String TEST_DB_URL = DB_URL + "&currentSchema=test";
+
+    private Main app;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        try (Connection connection = DriverManager.getConnection(DB_URL); Statement statement = connection.createStatement()) {
+            statement.execute("DROP SCHEMA IF EXISTS test CASCADE");
+            statement.execute("CREATE SCHEMA test");
+        }
+        app = new Main(TEST_DB_URL);
+        run("payment set ok");
+        run("product add SKU1 Ao-thun 150000 10");
+        run("product add SKU2 Quan-jean 400000 5");
+    }
+
+    private String run(String command) {
+        return app.handle(command);
+    }
+
+    private void addSale10() {
+        run("coupon add SALE10 PERCENT 10 50000 " + FUTURE + " 0 100");
+    }
+
+    private static String breakdown(long subtotal, long discount, long shipping, long total) {
+        return "subtotal=" + subtotal + "\n" + "discount=" + discount + "\n" + "shipping=" + shipping + "\n" + "total=" + total;
+    }
+
+    @Nested
+    @DisplayName("Sản phẩm và giỏ hàng")
+    class ProductsAndCart {
+
+        @Test
+        @DisplayName("Thêm sản phẩm rồi xem lại")
+        void addAndShowProduct() {
+            assertEquals("OK product SKU3", run("product add SKU3 Mu 50000 20"));
+            assertEquals("SKU3 Mu 50000 20", run("product show SKU3"));
+        }
+
+        @Test
+        @DisplayName("Xem sản phẩm không tồn tại")
+        void showUnknownProduct() {
+            assertEquals("ERROR PRODUCT_NOT_FOUND", run("product show NOPE"));
+        }
+
+        @Test
+        @DisplayName("Thêm vào giỏ sản phẩm không tồn tại")
+        void cartAddUnknownProduct() {
+            assertEquals("ERROR PRODUCT_NOT_FOUND", run("cart add alice NOPE 1"));
+        }
+
+        @Test
+        @DisplayName("Thêm vào giỏ nhiều hơn tồn kho")
+        void cartAddMoreThanStock() {
+            assertEquals("ERROR OUT_OF_STOCK", run("cart add alice SKU2 6"));
+        }
+
+        @Test
+        @DisplayName("Xem giỏ không dùng mã")
+        void cartShowWithoutCoupon() {
+            assertEquals("OK cart alice SKU1 2", run("cart add alice SKU1 2"));
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+        }
+
+        @Test
+        @DisplayName("Thêm cùng sản phẩm hai lần thì cộng dồn số lượng")
+        void cartAddSameProductTwiceAddsUp() {
+            run("cart add alice SKU1 1");
+            run("cart add alice SKU1 1");
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+        }
+
+        @Test
+        @DisplayName("Bỏ sản phẩm khỏi giỏ")
+        void cartRemove() {
+            run("cart add alice SKU1 2");
+            assertEquals("OK cart alice SKU1 removed", run("cart remove alice SKU1"));
+            assertEquals("ERROR CART_EMPTY", run("cart show alice"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Mã giảm giá (xem trước trong giỏ)")
+    class Coupons {
+
+        @Test
+        @DisplayName("Mã phần trăm")
+        void percentCoupon() {
+            assertEquals("OK coupon SALE10", run("coupon add SALE10 PERCENT 10 50000 " + FUTURE + " 0 100"));
+            run("cart add alice SKU1 2");
+            assertEquals(breakdown(300000, 30000, 30000, 300000), run("cart show alice SALE10"));
+        }
+
+        @Test
+        @DisplayName("Mã phần trăm bị chặn bởi mức giảm tối đa")
+        void percentCouponCapped() {
+            run("coupon add BIG20 PERCENT 20 50000 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 2");
+            assertEquals(breakdown(300000, 50000, 30000, 280000), run("cart show alice BIG20"));
+        }
+
+        @Test
+        @DisplayName("Mã giảm số tiền cố định")
+        void fixedCoupon() {
+            run("coupon add GIAM50K FIXED 50000 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 2");
+            assertEquals(breakdown(300000, 50000, 30000, 280000), run("cart show alice GIAM50K"));
+        }
+
+        @Test
+        @DisplayName("Mã cố định lớn hơn tạm tính thì chỉ giảm bằng tạm tính")
+        void fixedCouponLargerThanSubtotal() {
+            run("coupon add GIAM500K FIXED 500000 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 1");
+            assertEquals(breakdown(150000, 150000, 30000, 30000), run("cart show alice GIAM500K"));
+        }
+
+        @Test
+        @DisplayName("Mã không tồn tại")
+        void unknownCoupon() {
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR COUPON_NOT_FOUND", run("cart show alice NOPE"));
+        }
+
+        @Test
+        @DisplayName("Mã hết hạn")
+        void expiredCoupon() {
+            run("coupon add OLD10 PERCENT 10 0 " + PAST + " 0 100");
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR COUPON_EXPIRED", run("cart show alice OLD10"));
+        }
+
+        @Test
+        @DisplayName("Mã hết hạn hôm nay vẫn dùng được")
+        void couponExpiringTodayIsValid() {
+            run("coupon add TODAY10 PERCENT 10 0 " + TODAY + " 0 100");
+            run("cart add alice SKU1 2");
+            assertEquals(breakdown(300000, 30000, 30000, 300000), run("cart show alice TODAY10"));
+        }
+
+        @Test
+        @DisplayName("Đơn chưa đủ giá trị tối thiểu")
+        void minOrderNotMet() {
+            run("coupon add VIP PERCENT 10 0 " + FUTURE + " 500000 100");
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR COUPON_MIN_ORDER_NOT_MET", run("cart show alice VIP"));
+        }
+
+        @Test
+        @DisplayName("Đơn vừa đúng giá trị tối thiểu thì được dùng mã")
+        void minOrderExactlyMet() {
+            run("coupon add VIP300 PERCENT 10 0 " + FUTURE + " 300000 100");
+            run("cart add alice SKU1 2");
+            assertEquals(breakdown(300000, 30000, 30000, 300000), run("cart show alice VIP300"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Checkout")
+    class Checkout {
+
+        @Test
+        @DisplayName("Checkout thành công với mã")
+        void checkoutWithCoupon() {
+            addSale10();
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=300000", run("checkout alice SALE10"));
+            assertEquals("order 1 alice PAID total=300000", run("order show 1"));
+        }
+
+        @Test
+        @DisplayName("Checkout thành công không dùng mã")
+        void checkoutWithoutCoupon() {
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+        }
+
+        @Test
+        @DisplayName("Checkout trừ tồn kho và xóa giỏ")
+        void checkoutReducesStockAndClearsCart() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            assertEquals("SKU1 Ao-thun 150000 8", run("product show SKU1"));
+            assertEquals("ERROR CART_EMPTY", run("cart show alice"));
+        }
+
+        @Test
+        @DisplayName("Checkout giỏ rỗng")
+        void checkoutEmptyCart() {
+            assertEquals("ERROR CART_EMPTY", run("checkout bob"));
+        }
+
+        @Test
+        @DisplayName("Mỗi khách chỉ dùng một mã một lần")
+        void couponOncePerCustomer() {
+            addSale10();
+            run("cart add alice SKU1 2");
+            run("checkout alice SALE10");
+
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR COUPON_ALREADY_USED", run("checkout alice SALE10"));
+
+            run("cart add bob SKU1 2");
+            assertEquals("OK order 2 total=300000", run("checkout bob SALE10"));
+        }
+
+        @Test
+        @DisplayName("Mã hết lượt dùng")
+        void couponUsageLimitReached() {
+            run("coupon add ONCE PERCENT 10 0 " + FUTURE + " 0 1");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=300000", run("checkout alice ONCE"));
+
+            run("cart add bob SKU1 2");
+            assertEquals("ERROR COUPON_USAGE_LIMIT_REACHED", run("checkout bob ONCE"));
+        }
+
+        @Test
+        @DisplayName("Thanh toán thất bại thì không có gì thay đổi")
+        void paymentFailedChangesNothing() {
+            addSale10();
+            run("cart add alice SKU1 2");
+
+            assertEquals("OK payment fail", run("payment set fail"));
+            assertEquals("ERROR PAYMENT_FAILED", run("checkout alice SALE10"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+
+            run("payment set ok");
+            assertEquals("OK order 1 total=300000", run("checkout alice SALE10"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Trạng thái đơn hàng")
+    class Orders {
+
+        @Test
+        @DisplayName("Giao rồi hoàn tất đơn")
+        void shipThenComplete() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+
+            assertEquals("OK order 1 SHIPPING", run("order ship 1"));
+            assertEquals("order 1 alice SHIPPING total=180000", run("order show 1"));
+            assertEquals("OK order 1 COMPLETED", run("order complete 1"));
+            assertEquals("order 1 alice COMPLETED total=180000", run("order show 1"));
+        }
+
+        @Test
+        @DisplayName("Xem đơn không tồn tại")
+        void unknownOrder() {
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order show 99"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Báo cáo admin")
+    class Reports {
+
+        // alice: 2 x SKU1 = 300000, giảm 30000, ship 30000 -> 300000
+        // bob: SKU1 + SKU2 = 550000, giảm 10% = 55000 nhưng tối đa 50000, ship 30000 -> 530000
+        @BeforeEach
+        void twoOrdersToday() {
+            addSale10();
+            run("cart add alice SKU1 2");
+            run("checkout alice SALE10");
+            run("cart add bob SKU1 1");
+            run("cart add bob SKU2 1");
+            run("checkout bob SALE10");
+        }
+
+        @Test
+        @DisplayName("Doanh thu hôm nay")
+        void revenueToday() {
+            assertEquals("revenue " + TODAY + " orders=2 total=830000", run("report revenue " + TODAY));
+        }
+
+        @Test
+        @DisplayName("Doanh thu ngày không có đơn")
+        void revenueOtherDay() {
+            assertEquals("revenue 2000-01-01 orders=0 total=0", run("report revenue 2000-01-01"));
+        }
+
+        @Test
+        @DisplayName("Top sản phẩm bán chạy")
+        void topProducts() {
+            assertEquals("SKU1 qty=3\nSKU2 qty=1", run("report top-products 5"));
+            assertEquals("SKU1 qty=3", run("report top-products 1"));
+        }
+
+        @Test
+        @DisplayName("Tổng tiền giảm theo mã")
+        void discountsByCoupon() {
+            assertEquals("SALE10 uses=2 discount=80000", run("report discounts"));
+        }
+
+        @Test
+        @DisplayName("Xuất CSV")
+        void exportCsv() {
+            String expected = "order_id,date,customer,subtotal,discount,shipping,total\n" + "1," + TODAY + ",alice,300000,30000,30000,300000\n" + "2," + TODAY + ",bob,550000,50000,30000,530000";
+            assertEquals(expected, run("report export csv"));
+        }
+    }
+
+    @Test
+    @DisplayName("Lệnh không hợp lệ")
+    void unknownCommand() {
+        assertEquals("ERROR UNKNOWN_COMMAND", run("hello"));
+    }
+}
+
