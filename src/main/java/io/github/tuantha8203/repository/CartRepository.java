@@ -63,6 +63,17 @@ public class CartRepository {
         }
     }
 
+    // Xóa giỏ hàng của 1 customer sau khi mà nó thanh toán cả giỏ hàng
+    public void deleteByCustomer(String customer) {
+        String sql = "DELETE FROM cart_items WHERE customer = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, customer);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     // Thêm sản phẩm vào giỏ hàng của customer
     public void addQuantity(String customer, String sku, int quantity) {
         // Nếu như sản phẩm đã có trong giỏ hàng, thì sẽ tăng quantity lên

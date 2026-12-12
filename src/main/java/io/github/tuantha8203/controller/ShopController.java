@@ -1,5 +1,6 @@
 package io.github.tuantha8203.controller;
 
+import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.service.*;
 
@@ -89,6 +90,31 @@ public class ShopController {
             int maxUses = Integer.parseInt(parts[8]);
             couponService.addCoupon(code, type, value, maxDiscount, expiresOn, minOrder, maxUses);
             return "OK coupon " + code;
+        }
+        // === CHECKOUT ===
+        if (parts[0].equals("checkout")) {
+            String customer = parts[1];
+            String couponCode = null;
+            if (parts.length == 3) {
+                couponCode = parts[2];
+            }
+            Order order;
+            try {
+                order = orderService.checkout(customer, couponCode);
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+            return "OK order " + order.getId() + " total=" + order.getTotal();
+        }
+        // === ORDER ===
+        if (parts[0].equals("order") && parts[1].equals("show")) {
+            long id = Long.parseLong(parts[2]);
+            Order order = orderService.getOrder(id);
+            if (order == null) {
+                return "ERROR ORDER_NOT_FOUND";
+            }
+            return "order " + order.getId() + " " + order.getCustomer() + " "
+                    + order.getStatus() + " total=" + order.getTotal();
         }
         throw new UnsupportedOperationException("Chưa làm: " + command);
     }

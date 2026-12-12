@@ -10,4 +10,15 @@ public class PaymentService {
     public void setMode(String mode) {
         this.mode = mode;
     }
+
+    // trả về true nếu thanh toán thành công
+    public boolean pay(long amount) {
+        if (mode.equals("ok")) {
+            return true;
+        }
+        if (mode.equals("fail")) {
+            return false;
+        }
+        return Math.random() < 0.5;
+    }
 }
