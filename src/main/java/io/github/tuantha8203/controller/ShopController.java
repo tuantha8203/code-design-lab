@@ -146,6 +146,6 @@ public class ShopController {
         if (parts[0].equals("report") && parts[1].equals("export") && parts[2].equals("csv")) {
             return reportService.exportCsv();
         }
-        throw new UnsupportedOperationException("Chưa làm: " + command);
+        return "ERROR UNKNOWN_COMMAND";
     }
 }
