@@ -5,6 +5,7 @@ import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.service.*;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 
 public class ShopController {
 
@@ -67,13 +68,10 @@ public class ShopController {
         }
         if (parts[0].equals("cart") && parts[1].equals("show")) {
             String customer = parts[2];
-            String couponCode = null;
-            if (parts.length == 4) {
-                couponCode = parts[3];
-            }
+            String[] couponCodes = Arrays.copyOfRange(parts, 3, parts.length);
             long[] result;
             try {
-                result = cartService.showCart(customer, couponCode);
+                result = cartService.showCart(customer, couponCodes);
             } catch (RuntimeException e) {
                 return "ERROR " + e.getMessage();
             }
@@ -94,13 +92,10 @@ public class ShopController {
         // === CHECKOUT ===
         if (parts[0].equals("checkout")) {
             String customer = parts[1];
-            String couponCode = null;
-            if (parts.length == 3) {
-                couponCode = parts[2];
-            }
+            String[] couponCodes = Arrays.copyOfRange(parts, 2, parts.length);
             Order order;
             try {
-                order = orderService.checkout(customer, couponCode);
+                order = orderService.checkout(customer, couponCodes);
             } catch (RuntimeException e) {
                 return "ERROR " + e.getMessage();
             }

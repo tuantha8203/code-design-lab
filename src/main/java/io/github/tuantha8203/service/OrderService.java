@@ -7,6 +7,7 @@ import io.github.tuantha8203.repository.OrderRepository;
 import io.github.tuantha8203.repository.ProductRepository;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 public class OrderService {
@@ -27,8 +28,8 @@ public class OrderService {
         this.emailService = emailService;
     }
 
-    // couponCode có thể null
-    public Order checkout(String customer, String couponCode) {
+    // couponCodes có thể rỗng (không dùng mã), tối đa 1 mã giảm tiền + 1 mã ship
+    public Order checkout(String customer, String[] couponCodes) {
         List<CartItem> items = cartRepository.findByCustomer(customer);
         if (items.isEmpty()) {
             throw new RuntimeException("CART_EMPTY");
@@ -44,38 +45,59 @@ public class OrderService {
         }
 
         // 3. kiểm tra mã và tính discount
-        long discount = 0;
-        boolean freeShip = false;
-        if (couponCode != null) {
-            Coupon coupon = couponRepository.findByCode(couponCode);
+        List<Coupon> coupons = new ArrayList<>();
+        for (String code : couponCodes) {
+            Coupon coupon = couponRepository.findByCode(code);
             if (coupon == null) {
                 throw new RuntimeException("COUPON_NOT_FOUND");
             }
-            if (LocalDate.now().isAfter(coupon.getExpiresOn())) {
+            coupons.add(coupon);
+        }
+        if (coupons.size() > 2) {
+            throw new RuntimeException("COUPON_COMBINATION_NOT_ALLOWED");
+        }
+        Coupon moneyCoupon = null;
+        Coupon shipCoupon = null;
+        for (Coupon coupon : coupons) {
+            if (coupon.getType().equals("FREESHIP")) {
+                if (shipCoupon != null) {
+                    throw new RuntimeException("COUPON_COMBINATION_NOT_ALLOWED");
+                }
+                shipCoupon = coupon;
+            } else {
+                if (moneyCoupon != null) {
+                    throw new RuntimeException("COUPON_COMBINATION_NOT_ALLOWED");
+                }
+                moneyCoupon = coupon;
+            }
+        }
+
+        // 4. mã giảm tiền: kiểm tra luật, tính discount
+        long discount = 0;
+        if (moneyCoupon != null) {
+            if (LocalDate.now().isAfter(moneyCoupon.getExpiresOn())) {
                 throw new RuntimeException("COUPON_EXPIRED");
             }
-            if (subtotal < coupon.getMinOrder()) {
+            if (subtotal < moneyCoupon.getMinOrder()) {
                 throw new RuntimeException("COUPON_MIN_ORDER_NOT_MET");
             }
-            if (orderRepository.countByCustomerAndCoupon(customer, couponCode) > 0) {
+            if (orderRepository.countByCustomerAndCoupon(customer, moneyCoupon.getCode()) > 0) {
                 throw new RuntimeException("COUPON_ALREADY_USED");
             }
-            if (orderRepository.countByCoupon(couponCode) >= coupon.getMaxUses()) {
+            if (orderRepository.countByCoupon(moneyCoupon.getCode()) >= moneyCoupon.getMaxUses()) {
                 throw new RuntimeException("COUPON_USAGE_LIMIT_REACHED");
             }
-            if (coupon.getType().equals("PERCENT")) {
-                discount = subtotal * coupon.getValue() / 100;
-                if (coupon.getMaxDiscount() > 0 && discount > coupon.getMaxDiscount()) {
-                    discount = coupon.getMaxDiscount();
+            if (moneyCoupon.getType().equals("PERCENT")) {
+                discount = subtotal * moneyCoupon.getValue() / 100;
+                if (moneyCoupon.getMaxDiscount() > 0 && discount > moneyCoupon.getMaxDiscount()) {
+                    discount = moneyCoupon.getMaxDiscount();
                 }
-            } else if (coupon.getType().equals("FIXED")) {
-                discount = coupon.getValue();
+            } else if (moneyCoupon.getType().equals("FIXED")) {
+                discount = moneyCoupon.getValue();
                 if (discount > subtotal) {
                     discount = subtotal;
                 }
-            } else if (coupon.getType().equals("FREESHIP")) {
-                freeShip = true;
-            } else if (coupon.getType().equals("BUY2GET1")) {
+            } else if (moneyCoupon.getType().equals("BUY2GET1")) {
                 for (CartItem item : items) {
                     Product product = productRepository.findBySku(item.getSku());
                     discount += (item.getQuantity() / 3) * product.getPrice();
@@ -84,7 +106,19 @@ public class OrderService {
         }
 
         long shipping = 30000;
-        if (freeShip) {
+        if (shipCoupon != null) {
+            if (LocalDate.now().isAfter(shipCoupon.getExpiresOn())) {
+                throw new RuntimeException("COUPON_EXPIRED");
+            }
+            if (subtotal - discount < shipCoupon.getMinOrder()) {
+                throw new RuntimeException("COUPON_MIN_ORDER_NOT_MET");
+            }
+            if (orderRepository.countByCustomerAndCoupon(customer, shipCoupon.getCode()) > 0) {
+                throw new RuntimeException("COUPON_ALREADY_USED");
+            }
+            if (orderRepository.countByCoupon(shipCoupon.getCode()) >= shipCoupon.getMaxUses()) {
+                throw new RuntimeException("COUPON_USAGE_LIMIT_REACHED");
+            }
             shipping = 0;
         }
         long total = subtotal - discount + shipping;
@@ -95,7 +129,7 @@ public class OrderService {
         }
 
         // 5. lưu đơn
-        Order order = new Order(0, customer, "PAID", couponCode, subtotal, discount, shipping, total, LocalDate.now());
+        Order order = new Order(0, customer, "PAID", null, subtotal, discount, shipping, total, LocalDate.now());
         long orderId = orderRepository.insert(order);
         order.setId(orderId);
 
@@ -104,6 +138,14 @@ public class OrderService {
             Product product = productRepository.findBySku(item.getSku());
             orderRepository.insertLine(new OrderLine(orderId, item.getSku(), item.getQuantity(), product.getPrice()));
             productRepository.reduceStock(item.getSku(), item.getQuantity());
+        }
+
+        // lưu các mã đã dùng
+        if (moneyCoupon != null) {
+            orderRepository.insertCoupon(orderId, moneyCoupon.getCode(), discount);
+        }
+        if (shipCoupon != null) {
+            orderRepository.insertCoupon(orderId, shipCoupon.getCode(), 0);
         }
 
         // 7. xoá giỏ, gửi email

@@ -469,5 +469,73 @@ class MainE2ETest {
             assertEquals(breakdown(300000, 30000, 30000, 300000), run("cart show bob SALE10"));
         }
     }
+
+    @Nested
+    @DisplayName("CR3: áp hai mã cùng lúc")
+    class Cr3TwoCoupons {
+
+        @BeforeEach
+        void coupons() {
+            addSale10();
+            run("coupon add GIAM50K FIXED 50000 0 " + FUTURE + " 0 100");
+            run("coupon add SHIP0 FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("coupon add SHIP300 FREESHIP 0 0 " + FUTURE + " 300000 100");
+            run("cart add alice SKU1 2");
+        }
+
+        @Test
+        void moneyAndShipCoupon() {
+            assertEquals(breakdown(300000, 30000, 0, 270000), run("cart show alice SALE10 SHIP0"));
+        }
+
+        @Test
+        void inputOrderDoesNotMatter() {
+            assertEquals(breakdown(300000, 30000, 0, 270000), run("cart show alice SHIP0 SALE10"));
+        }
+
+        @Test
+        void twoMoneyCouponsNotAllowed() {
+            assertEquals("ERROR COUPON_COMBINATION_NOT_ALLOWED", run("cart show alice SALE10 GIAM50K"));
+        }
+
+        @Test
+        void sameCouponTwiceNotAllowed() {
+            assertEquals("ERROR COUPON_COMBINATION_NOT_ALLOWED", run("cart show alice SHIP0 SHIP0"));
+        }
+
+        @Test
+        void moreThanTwoCouponsNotAllowed() {
+            assertEquals("ERROR COUPON_COMBINATION_NOT_ALLOWED", run("cart show alice SALE10 SHIP0 GIAM50K"));
+        }
+
+        @Test
+        void unknownSecondCoupon() {
+            assertEquals("ERROR COUPON_NOT_FOUND", run("cart show alice SALE10 NOPE"));
+        }
+
+        @Test
+        void shipMinOrderCheckedAfterMoneyDiscount() {
+            // sau SALE10 còn 270000 < 300000
+            assertEquals("ERROR COUPON_MIN_ORDER_NOT_MET", run("cart show alice SALE10 SHIP300"));
+        }
+
+        @Test
+        void shipMinOrderAloneIsMet() {
+            assertEquals(breakdown(300000, 0, 0, 300000), run("cart show alice SHIP300"));
+        }
+
+        @Test
+        void checkoutTwoCouponsAndReport() {
+            assertEquals("OK order 1 total=270000", run("checkout alice SALE10 SHIP0"));
+            assertEquals("SALE10 uses=1 discount=30000\nSHIP0 uses=1 discount=0", run("report discounts"));
+        }
+
+        @Test
+        void shipCouponAlreadyUsedAfterCombinedOrder() {
+            assertEquals("OK order 1 total=270000", run("checkout alice SALE10 SHIP0"));
+            run("cart add alice SKU1 1");
+            assertEquals("ERROR COUPON_ALREADY_USED", run("checkout alice SHIP0"));
+        }
+    }
 }
 

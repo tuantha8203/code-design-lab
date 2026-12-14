@@ -53,6 +53,19 @@ public class OrderRepository {
         }
     }
 
+    public void insertCoupon(long orderId, String couponCode, long discount) {
+        String sql = "INSERT INTO order_coupons (order_id, coupon_code, discount) VALUES (?, ?, ?)";
+        try (Connection connection = database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, orderId);
+            statement.setString(2, couponCode);
+            statement.setLong(3, discount);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     public Order findById(long id) {
         String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on " + "FROM orders WHERE id = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -70,7 +83,7 @@ public class OrderRepository {
 
     // Đếm số lượng mã giảm đã sử dụng
     public int countByCoupon(String couponCode) {
-        String sql = "SELECT COUNT(*) FROM orders WHERE coupon_code = ?";
+        String sql = "SELECT COUNT(*) FROM order_coupons WHERE coupon_code = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, couponCode);
             try (ResultSet row = statement.executeQuery()) {
@@ -84,7 +97,9 @@ public class OrderRepository {
 
     // Kiểm tra xem là customer này đã sài coupon này hay chưa. Bằng cách đếm nếu > 0 thì sài rồi
     public int countByCustomerAndCoupon(String customer, String couponCode) {
-        String sql = "SELECT COUNT(*) FROM orders WHERE customer = ? AND coupon_code = ?";
+        String sql = "SELECT COUNT(*) FROM order_coupons oc "
+                + "JOIN orders o ON o.id = oc.order_id "
+                + "WHERE o.customer = ? AND oc.coupon_code = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, customer);
             statement.setString(2, couponCode);
@@ -144,7 +159,7 @@ public class OrderRepository {
     // mỗi phần tử là {mã, số lượt, tổng tiền giảm}
     public List<String[]> discountsByCoupon() {
         String sql = "SELECT coupon_code, COUNT(*) AS uses, SUM(discount) AS total_discount "
-                + "FROM orders WHERE coupon_code IS NOT NULL "
+                + "FROM order_coupons "
                 + "GROUP BY coupon_code ORDER BY coupon_code";
         List<String[]> rows = new ArrayList<>();
         try (Connection connection = database.getConnection();
