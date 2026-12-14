@@ -537,5 +537,63 @@ class MainE2ETest {
             assertEquals("ERROR COUPON_ALREADY_USED", run("checkout alice SHIP0"));
         }
     }
+
+    @Nested
+    @DisplayName("CR5: cổng thanh toán QuickPay")
+    class Cr5QuickPay {
+
+        @Test
+        void switchGatewayCommand() {
+            assertEquals("OK payment gateway quickpay", run("payment gateway quickpay"));
+        }
+
+        @Test
+        void quickPayOk() {
+            assertEquals("OK payment gateway quickpay", run("payment gateway quickpay"));
+            run("payment set ok");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
+        }
+
+        @Test
+        void quickPayFailChangesNothing() {
+            run("payment gateway quickpay");
+            run("payment set fail");
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR PAYMENT_FAILED", run("checkout alice"));
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
+        }
+
+        @Test
+        void zeroTotalWithQuickPayDoesNotCallGateway() {
+            run("payment gateway quickpay");
+            run("payment set fail");
+            run("coupon add GIAM500K FIXED 500000 0 " + FUTURE + " 0 100");
+            run("coupon add SHIP0 FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 2");
+            // tổng 0đ: không gọi cổng, nên chế độ fail không ảnh hưởng
+            assertEquals("OK order 1 total=0", run("checkout alice GIAM500K SHIP0"));
+        }
+
+        @Test
+        void zeroTotalWithFakePayFailModeStillSucceeds() {
+            run("payment set fail");
+            run("coupon add GIAM500K FIXED 500000 0 " + FUTURE + " 0 100");
+            run("coupon add SHIP0 FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=0", run("checkout alice GIAM500K SHIP0"));
+        }
+
+        @Test
+        void switchBackToFakePay() {
+            run("payment gateway quickpay");
+            assertEquals("OK payment gateway fakepay", run("payment gateway fakepay"));
+            run("payment set ok");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
+        }
+    }
 }
 

@@ -32,6 +32,10 @@ public class ShopController {
             paymentService.setMode(parts[2]);
             return "OK payment " + parts[2];
         }
+        if (parts[0].equals("payment") && parts[1].equals("gateway")) {
+            paymentService.setGateway(parts[2]);
+            return "OK payment gateway " + parts[2];
+        }
         // === PRODUCT ===
         if (parts[0].equals("product") && parts[1].equals("add")) {
             String sku = parts[2];

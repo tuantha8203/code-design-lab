@@ -2,6 +2,7 @@ package io.github.tuantha8203;
 
 import io.github.tuantha8203.config.AppConfig;
 import io.github.tuantha8203.controller.ShopController;
+import io.github.tuantha8203.external.quickpay.QuickPayClient;
 import io.github.tuantha8203.repository.*;
 import io.github.tuantha8203.service.*;
 
@@ -18,7 +19,7 @@ public class Main {
         CouponRepository couponRepository = new CouponRepository(database);
         OrderRepository orderRepository = new OrderRepository(database);
 
-        PaymentService paymentService = new PaymentService();
+        PaymentService paymentService = new PaymentService(new QuickPayClient("shop"));
         EmailService emailService = new EmailService();
         ProductService productService = new ProductService(productRepository);
         CartService cartService = new CartService(cartRepository, productRepository, couponRepository, orderRepository);
