@@ -85,7 +85,7 @@ public class CartService {
         // mã giảm tiền: kiểm tra luật, tính discount
         long discount = 0;
         if (moneyCoupon != null) {
-            if (LocalDate.now().isAfter(moneyCoupon.getExpiresOn())) {
+            if (today().isAfter(moneyCoupon.getExpiresOn())) {
                 throw new RuntimeException("COUPON_EXPIRED");
             }
             if (subtotal < moneyCoupon.getMinOrder()) {
@@ -127,7 +127,7 @@ public class CartService {
         // mã ship: kiểm tra luật (đơn tối thiểu so với tiền hàng sau khi trừ discount)
         long shipping = 30000;
         if (shipCoupon != null) {
-            if (LocalDate.now().isAfter(shipCoupon.getExpiresOn())) {
+            if (today().isAfter(shipCoupon.getExpiresOn())) {
                 throw new RuntimeException("COUPON_EXPIRED");
             }
             if (subtotal - discount < shipCoupon.getMinOrder()) {
@@ -146,5 +146,8 @@ public class CartService {
         return new long[]{subtotal, discount, shipping, total};
     }
 
-
+    // tách ra để test có thể thay bằng một ngày cố định
+    protected LocalDate today() {
+        return LocalDate.now();
+    }
 }
