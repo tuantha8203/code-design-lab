@@ -64,11 +64,15 @@ public class CartRepository {
     }
 
     // Xóa giỏ hàng của 1 customer sau khi mà nó thanh toán cả giỏ hàng
+    // CR10: xoá luôn phương thức giao đã chọn, để giỏ sau quay về STANDARD
     public void deleteByCustomer(String customer) {
         String sql = "DELETE FROM cart_items WHERE customer = ?";
-        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+        String sqlShipping = "DELETE FROM cart_shipping_methods WHERE customer = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql); PreparedStatement shippingStatement = connection.prepareStatement(sqlShipping)) {
             statement.setString(1, customer);
             statement.executeUpdate();
+            shippingStatement.setString(1, customer);
+            shippingStatement.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }
@@ -82,6 +86,34 @@ public class CartRepository {
             statement.setString(1, customer);
             statement.setString(2, sku);
             statement.setInt(3, quantity);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    // CR10: phương thức giao đã chọn cho giỏ; chưa chọn thì là STANDARD
+    public String findShippingMethod(String customer) {
+        String sql = "SELECT shipping_method FROM cart_shipping_methods WHERE customer = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, customer);
+            try (ResultSet row = statement.executeQuery()) {
+                if (!row.next()) {
+                    return "STANDARD";
+                }
+                return row.getString("shipping_method");
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    // CR10: chọn phương thức giao cho giỏ; chọn lại thì ghi đè
+    public void setShippingMethod(String customer, String method) {
+        String sql = "INSERT INTO cart_shipping_methods (customer, shipping_method) VALUES (?, ?) " + "ON CONFLICT (customer) DO UPDATE SET shipping_method = EXCLUDED.shipping_method";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, customer);
+            statement.setString(2, method);
             statement.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException(e);

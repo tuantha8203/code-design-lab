@@ -13,11 +13,12 @@ public class Order {
     private long total; // total = subtotal - discount + shipping
     private LocalDate createdOn;
     private String paymentGateway; // Cổng đã thu tiền đơn này: fakepay / quickpay
+    private String shippingMethod; // Phương thức giao: STANDARD / EXPRESS / PICKUP
 
     public Order() {
     }
 
-    public Order(long id, String customer, String status, String couponCode, long subtotal, long discount, long shipping, long total, LocalDate createdOn, String paymentGateway) {
+    public Order(long id, String customer, String status, String couponCode, long subtotal, long discount, long shipping, long total, LocalDate createdOn, String paymentGateway, String shippingMethod) {
         this.id = id;
         this.customer = customer;
         this.status = status;
@@ -28,6 +29,7 @@ public class Order {
         this.total = total;
         this.createdOn = createdOn;
         this.paymentGateway = paymentGateway;
+        this.shippingMethod = shippingMethod;
     }
 
     public long getId() {
@@ -108,5 +110,13 @@ public class Order {
 
     public void setPaymentGateway(String paymentGateway) {
         this.paymentGateway = paymentGateway;
+    }
+
+    public String getShippingMethod() {
+        return shippingMethod;
+    }
+
+    public void setShippingMethod(String shippingMethod) {
+        this.shippingMethod = shippingMethod;
     }
 }

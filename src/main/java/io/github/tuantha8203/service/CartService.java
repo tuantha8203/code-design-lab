@@ -42,6 +42,14 @@ public class CartService {
         cartRepository.delete(customer, sku);
     }
 
+    // CR10: chọn phương thức giao cho cả giỏ
+    public void setShippingMethod(String customer, String method) {
+        if (!ShippingFee.isKnown(method)) {
+            throw new RuntimeException("SHIPPING_METHOD_NOT_FOUND");
+        }
+        cartRepository.setShippingMethod(customer, method);
+    }
+
     // couponCodes có thể rỗng (không dùng mã), tối đa 1 mã giảm tiền + 1 mã ship
     // trả về {subtotal, discount, shipping, total}
     public long[] showCart(String customer, String[] couponCodes) {
@@ -50,9 +58,11 @@ public class CartService {
             throw new RuntimeException("CART_EMPTY");
         }
         long subtotal = 0;
+        int totalQuantity = 0; // CR10: EXPRESS tính phí theo tổng số lượng
         for (CartItem item : items) {
             Product product = productRepository.findBySku(item.getSku());
             subtotal += product.getPrice() * item.getQuantity();
+            totalQuantity += item.getQuantity();
         }
         // tìm mã, kiểm tra tổ hợp
         List<Coupon> coupons = new ArrayList<>();
@@ -125,7 +135,9 @@ public class CartService {
         }
 
         // mã ship: kiểm tra luật (đơn tối thiểu so với tiền hàng sau khi trừ discount)
-        long shipping = 30000;
+        // CR10: phí ship theo phương thức giao của giỏ
+        String shippingMethod = cartRepository.findShippingMethod(customer);
+        long shipping = ShippingFee.fee(shippingMethod, totalQuantity);
         if (shipCoupon != null) {
             if (today().isAfter(shipCoupon.getExpiresOn())) {
                 throw new RuntimeException("COUPON_EXPIRED");
@@ -139,7 +151,7 @@ public class CartService {
             if (orderRepository.countByCoupon(shipCoupon.getCode()) >= shipCoupon.getMaxUses()) {
                 throw new RuntimeException("COUPON_USAGE_LIMIT_REACHED");
             }
-            shipping = 0;
+            shipping = ShippingFee.applyFreeship(shippingMethod, shipping);
         }
 
         long total = subtotal - discount + shipping;

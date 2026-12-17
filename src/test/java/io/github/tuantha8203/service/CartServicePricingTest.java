@@ -42,6 +42,13 @@ class CartServicePricingTest {
             }
             return result;
         }
+
+        // CR10: showCart giờ hỏi phương thức giao; class giả phải trả lời,
+        // nếu không sẽ chạy hàm thật với database = null
+        @Override
+        public String findShippingMethod(String customer) {
+            return "STANDARD";
+        }
     }
 
     static class FakeProductRepository extends ProductRepository {

@@ -78,7 +78,7 @@ public class ReportService {
             if (i > 0) {
                 sb.append(",");
             }
-            sb.append("{").append("\"id\":").append(order.getId()).append(",\"date\":").append(json(String.valueOf(order.getCreatedOn()))).append(",\"customer\":").append(json(order.getCustomer())).append(",\"status\":").append(json(order.getStatus())).append(",\"subtotal\":").append(order.getSubtotal()).append(",\"discount\":").append(order.getDiscount()).append(",\"shipping\":").append(order.getShipping()).append(",\"total\":").append(order.getTotal()).append(",\"paymentGateway\":").append(json(order.getPaymentGateway()));
+            sb.append("{").append("\"id\":").append(order.getId()).append(",\"date\":").append(json(String.valueOf(order.getCreatedOn()))).append(",\"customer\":").append(json(order.getCustomer())).append(",\"status\":").append(json(order.getStatus())).append(",\"subtotal\":").append(order.getSubtotal()).append(",\"discount\":").append(order.getDiscount()).append(",\"shipping\":").append(order.getShipping()).append(",\"shippingMethod\":").append(json(order.getShippingMethod())).append(",\"total\":").append(order.getTotal()).append(",\"paymentGateway\":").append(json(order.getPaymentGateway()));
 
             // mã đã dùng
             sb.append(",\"coupons\":[");

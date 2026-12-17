@@ -942,7 +942,7 @@ class MainE2ETest {
         // customer truyền vào phải là dạng ĐÃ escape theo JSON
         private String oneShirtJson(int id, String customer, String status) {
             return "{\"id\":" + id + ",\"date\":\"" + TODAY + "\",\"customer\":\"" + customer + "\",\"status\":\"" + status + "\","
-                    + "\"subtotal\":150000,\"discount\":0,\"shipping\":30000,\"total\":180000,"
+                    + "\"subtotal\":150000,\"discount\":0,\"shipping\":30000,\"shippingMethod\":\"STANDARD\",\"total\":180000,"
                     + "\"paymentGateway\":\"fakepay\",\"coupons\":[],"
                     + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":1,\"unitPrice\":150000}]}";
         }
@@ -969,7 +969,7 @@ class MainE2ETest {
             assertEquals("OK order 1 total=650000", run("checkout alice SHIP SALE10"));
 
             String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\","
-                    + "\"subtotal\":700000,\"discount\":50000,\"shipping\":0,\"total\":650000,"
+                    + "\"subtotal\":700000,\"discount\":50000,\"shipping\":0,\"shippingMethod\":\"STANDARD\",\"total\":650000,"
                     + "\"paymentGateway\":\"fakepay\",\"coupons\":[\"SALE10\",\"SHIP\"],"
                     + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":150000},"
                     + "{\"sku\":\"SKU2\",\"quantity\":1,\"unitPrice\":400000}]}]";
@@ -1019,6 +1019,92 @@ class MainE2ETest {
                     + "1," + TODAY + ",\"x,y\",150000,0,30000,180000,PAID\n"
                     + "2," + TODAY + ",\"a\"\"b\",150000,0,30000,180000,PAID";
             assertEquals(expected, run("report export csv"));
+        }
+
+        @Nested
+        @DisplayName("CR10: nhiều phương thức giao hàng")
+        class Cr10ShippingMethods {
+
+            @BeforeEach
+            void addCart() {
+                run("cart add alice SKU1 2");   // tiền hàng 300000, tổng số lượng 2
+            }
+
+            @Test
+            void defaultIsStandard() {
+                assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+            }
+
+            @Test
+            void setShippingMethod() {
+                assertEquals("OK shipping alice EXPRESS", run("cart shipping alice EXPRESS"));
+            }
+
+            @Test
+            void unknownShippingMethod() {
+                assertEquals("ERROR SHIPPING_METHOD_NOT_FOUND", run("cart shipping alice ROCKET"));
+                assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+            }
+
+            @Test
+            void expressFee() {
+                run("cart shipping alice EXPRESS");
+                // 40000 + 5000 × 2
+                assertEquals(breakdown(300000, 0, 50000, 350000), run("cart show alice"));
+                assertEquals("OK order 1 total=350000", run("checkout alice"));
+            }
+
+            @Test
+            void expressCountsAllItems() {
+                run("cart add alice SKU2 1");   // tổng số lượng 3, tiền hàng 700000
+                run("cart shipping alice EXPRESS");
+                // 40000 + 5000 × 3
+                assertEquals(breakdown(700000, 0, 55000, 755000), run("cart show alice"));
+            }
+
+            @Test
+            void pickupIsFree() {
+                run("cart shipping alice PICKUP");
+                assertEquals(breakdown(300000, 0, 0, 300000), run("cart show alice"));
+                assertEquals("OK order 1 total=300000", run("checkout alice"));
+            }
+
+            @Test
+            void freeshipWithExpress() {
+                run("coupon add SHIP FREESHIP 0 0 " + FUTURE + " 0 100");
+                run("cart shipping alice EXPRESS");
+                // 50000 - 30000
+                assertEquals(breakdown(300000, 0, 20000, 320000), run("cart show alice SHIP"));
+                assertEquals("OK order 1 total=320000", run("checkout alice SHIP"));
+            }
+
+            @Test
+            void freeshipWithPickupNotApplicable() {
+                run("coupon add SHIP FREESHIP 0 0 " + FUTURE + " 0 100");
+                run("cart shipping alice PICKUP");
+                assertEquals("ERROR COUPON_NOT_APPLICABLE", run("cart show alice SHIP"));
+                assertEquals("ERROR COUPON_NOT_APPLICABLE", run("checkout alice SHIP"));
+                assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
+            }
+
+            @Test
+            void methodResetsAfterCheckout() {
+                run("cart shipping alice EXPRESS");
+                run("checkout alice");
+                run("cart add alice SKU1 1");
+                assertEquals(breakdown(150000, 0, 30000, 180000), run("cart show alice"));
+            }
+
+            @Test
+            void orderRemembersMethod() {
+                run("cart shipping alice EXPRESS");
+                run("checkout alice");
+                String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\","
+                        + "\"subtotal\":300000,\"discount\":0,\"shipping\":50000,\"shippingMethod\":\"EXPRESS\",\"total\":350000,"
+                        + "\"paymentGateway\":\"fakepay\",\"coupons\":[],"
+                        + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":150000}]}]";
+                assertEquals(expected, run("report export json"));
+            }
         }
     }
 }

@@ -93,6 +93,16 @@ public class ShopController {
             }
             return "subtotal=" + result[0] + "\n" + "discount=" + result[1] + "\n" + "shipping=" + result[2] + "\n" + "total=" + result[3];
         }
+        if (parts[0].equals("cart") && parts[1].equals("shipping")) {
+            String customer = parts[2];
+            String method = parts[3];
+            try {
+                cartService.setShippingMethod(customer, method);
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+            return "OK shipping " + customer + " " + method;
+        }
         // === COUPON ===
         if (parts[0].equals("coupon") && parts[1].equals("add")) {
             String code = parts[2];

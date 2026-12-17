@@ -37,12 +37,14 @@ public class OrderService {
         }
 
         long subtotal = 0;
+        int totalQuantity = 0; // CR10: EXPRESS tính phí theo tổng số lượng
         for (CartItem item : items) {
             Product product = productRepository.findBySku(item.getSku());
             if (product.getStock() < item.getQuantity()) {
                 throw new RuntimeException("OUT_OF_STOCK");
             }
             subtotal += product.getPrice() * item.getQuantity();
+            totalQuantity += item.getQuantity();
         }
 
         // 3. kiểm tra mã và tính discount
@@ -106,7 +108,9 @@ public class OrderService {
             }
         }
 
-        long shipping = 30000;
+        // CR10: phí ship theo phương thức giao của giỏ
+        String shippingMethod = cartRepository.findShippingMethod(customer);
+        long shipping = ShippingFee.fee(shippingMethod, totalQuantity);
         if (shipCoupon != null) {
             if (LocalDate.now().isAfter(shipCoupon.getExpiresOn())) {
                 throw new RuntimeException("COUPON_EXPIRED");
@@ -120,7 +124,7 @@ public class OrderService {
             if (orderRepository.countByCoupon(shipCoupon.getCode()) >= shipCoupon.getMaxUses()) {
                 throw new RuntimeException("COUPON_USAGE_LIMIT_REACHED");
             }
-            shipping = 0;
+            shipping = ShippingFee.applyFreeship(shippingMethod, shipping);
         }
         long total = subtotal - discount + shipping;
 
@@ -130,7 +134,7 @@ public class OrderService {
         }
 
         // 5. lưu đơn
-        Order order = new Order(0, customer, "PAID", null, subtotal, discount, shipping, total, LocalDate.now(), paymentService.getGateway());
+        Order order = new Order(0, customer, "PAID", null, subtotal, discount, shipping, total, LocalDate.now(), paymentService.getGateway(), shippingMethod);
         long orderId = orderRepository.insert(order);
         order.setId(orderId);
 

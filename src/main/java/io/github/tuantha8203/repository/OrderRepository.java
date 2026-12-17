@@ -20,9 +20,9 @@ public class OrderRepository {
     }
 
     // trả về id do database sinh ra
-    // CR7: lưu thêm cổng đã thu tiền
+    // CR7: lưu thêm cổng đã thu tiền; CR10: lưu thêm phương thức giao
     public long insert(Order order) {
-        String sql = "INSERT INTO orders (customer, status, coupon_code, subtotal, discount, shipping, total, created_on, payment_gateway) " + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
+        String sql = "INSERT INTO orders (customer, status, coupon_code, subtotal, discount, shipping, total, created_on, payment_gateway, shipping_method) " + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, order.getCustomer());
             statement.setString(2, order.getStatus());
@@ -33,6 +33,7 @@ public class OrderRepository {
             statement.setLong(7, order.getTotal());
             statement.setObject(8, order.getCreatedOn());
             statement.setString(9, order.getPaymentGateway());
+            statement.setString(10, order.getShippingMethod());
             try (ResultSet row = statement.executeQuery()) {
                 row.next();
                 return row.getLong("id");
@@ -116,16 +117,16 @@ public class OrderRepository {
         }
     }
 
-    // CR7: đọc thêm cổng đã thu tiền
+    // CR7: đọc thêm cổng đã thu tiền; CR10: đọc thêm phương thức giao
     public Order findById(long id) {
-        String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on, payment_gateway " + "FROM orders WHERE id = ?";
+        String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on, payment_gateway, shipping_method " + "FROM orders WHERE id = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, id);
             try (ResultSet row = statement.executeQuery()) {
                 if (!row.next()) {
                     return null;
                 }
-                return new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), row.getString("coupon_code"), row.getLong("subtotal"), row.getLong("discount"), row.getLong("shipping"), row.getLong("total"), row.getObject("created_on", LocalDate.class), row.getString("payment_gateway"));
+                return new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), row.getString("coupon_code"), row.getLong("subtotal"), row.getLong("discount"), row.getLong("shipping"), row.getLong("total"), row.getObject("created_on", LocalDate.class), row.getString("payment_gateway"), row.getString("shipping_method"));
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
@@ -224,14 +225,14 @@ public class OrderRepository {
         return rows;
     }
 
-    // CR7: đọc thêm cổng đã thu tiền
+    // CR7: đọc thêm cổng đã thu tiền; CR10: đọc thêm phương thức giao
     public List<Order> findAll() {
-        String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on, payment_gateway " + "FROM orders ORDER BY id";
+        String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on, payment_gateway, shipping_method " + "FROM orders ORDER BY id";
         List<Order> orders = new ArrayList<>();
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
-                    orders.add(new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), row.getString("coupon_code"), row.getLong("subtotal"), row.getLong("discount"), row.getLong("shipping"), row.getLong("total"), row.getObject("created_on", LocalDate.class), row.getString("payment_gateway")));
+                    orders.add(new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), row.getString("coupon_code"), row.getLong("subtotal"), row.getLong("discount"), row.getLong("shipping"), row.getLong("total"), row.getObject("created_on", LocalDate.class), row.getString("payment_gateway"), row.getString("shipping_method")));
                 }
             }
         } catch (SQLException e) {
