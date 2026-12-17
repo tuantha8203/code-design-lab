@@ -139,7 +139,8 @@ Lần nào golden master không đỏ thì bổ sung kịch bản cho tới khi 
 ## Xong khi
 
 - `git diff main -- src/main` trống.
-- 31 test e2e và golden master đều xanh. Chạy **2 lần liên tiếp** vẫn xanh.
+- 31 test e2e và golden master đều xanh khi chạy bằng `mvn clean test` (không để sót file build của nhánh khác). Chạy
+  **2 lần liên tiếp** vẫn xanh.
 - Mọi mã lỗi của `v1-naive` có trong `scenario.golden.txt`.
 - Cả 4 lần thử phá đều làm golden master đỏ.
 - Toàn bộ test chạy dưới 30 giây.
