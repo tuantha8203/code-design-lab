@@ -20,7 +20,7 @@ bao nhiêu chỗ, có dễ sót không.
 | [CR8](cr/08-CR8-log-retry-va-cache.md)                    | 7 file code + 1 file mới + 1 test →               | 33 →                                   | 0 bug; retry và log lặp ở 2–3 class →                       | Duplicated Code, Divergent Change, Shotgun Surgery, Primitive Obsession, Temporary Field                |
 | [CR9](cr/09-CR9-xuat-du-lieu-json.md)                     | 3 file code + 1 test →                            | 7 →                                    | 0 bug; đổi định dạng CSV làm hỏng 1 test cũ →               | Duplicated Code, Divergent Change, Primitive Obsession                                                  |
 | [CR10](cr/10-CR10-nhieu-phuong-thuc-giao-hang.md)         | 7 file code + 2 file mới + 2 test →               | 19 →                                   | 1 bug khi sửa JSON (test bắt được); 8 unit test CR4 hỏng →  | Switch Statements, Shotgun Surgery, Long Parameter List, Duplicated Code, Refused Bequest               |
-| CR11                                                      |                                                   |                                        |                                                             |                                                                                                         |
+| [CR11](cr/11-CR11-chuoi-kiem-tra-truoc-checkout.md)       | 8 file code + 1 migration + 1 test →              | 23 →                                   | 0 bug; `checkout` lên 151 dòng →                            | Long Method, Divergent Change, Shotgun Surgery, Duplicated Code                                         |
 | CR12                                                      |                                                   |                                        |                                                             |                                                                                                         |
 | CR13                                                      |                                                   |                                        |                                                             |                                                                                                         |
 
@@ -39,3 +39,4 @@ chỗ phải sửa, kết quả trên bản thô và sau refactor.
 - [CR8 — Log, retry và cache](cr/08-CR8-log-retry-va-cache.md)
 - [CR9 — Xuất dữ liệu ra JSON](cr/09-CR9-xuat-du-lieu-json.md)
 - [CR10 — Nhiều phương thức giao hàng](cr/10-CR10-nhieu-phuong-thuc-giao-hang.md)
+- [CR11 — Chuỗi kiểm tra trước checkout](cr/11-CR11-chuoi-kiem-tra-truoc-checkout.md)
