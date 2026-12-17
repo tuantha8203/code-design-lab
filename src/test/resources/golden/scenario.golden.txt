@@ -1,0 +1,342 @@
+# Kịch bản golden master (NT1). Mỗi dòng một lệnh, chạy qua Main.handle.
+# <TODAY> và <YESTERDAY> được thay bằng ngày thật trước khi chạy, và thay ngược lại trong kết quả.
+# Không dùng "payment set random".
+# ===== Thiết lập =====
+> payment set ok
+OK payment ok
+
+> product add SKU-AO Ao-thun 150000 20
+OK product SKU-AO
+
+> product add SKU-QUAN Quan-jean 400000 10
+OK product SKU-QUAN
+
+> product add SKU-NON Non-luoi 99999 10
+OK product SKU-NON
+
+> product add SKU-TAT Tat-co-ngan 35000 50
+OK product SKU-TAT
+
+> product add SKU-VI Vi-da 210000 5
+OK product SKU-VI
+
+> product add SKU-DONG Dong-ho 2500000 2
+OK product SKU-DONG
+
+> product show SKU-NON
+SKU-NON Non-luoi 99999 10
+
+> product show SKU-KHONG-CO
+ERROR PRODUCT_NOT_FOUND
+
+> coupon add GIAM10 PERCENT 10 0 2099-12-31 0 100
+OK coupon GIAM10
+
+> coupon add GIAM20MAX50 PERCENT 20 50000 2099-12-31 0 100
+OK coupon GIAM20MAX50
+
+> coupon add BOT50K FIXED 50000 0 2099-12-31 0 100
+OK coupon BOT50K
+
+> coupon add BOT300K FIXED 300000 0 2099-12-31 0 100
+OK coupon BOT300K
+
+> coupon add HETHAN PERCENT 10 0 <YESTERDAY> 0 100
+OK coupon HETHAN
+
+> coupon add HOMNAY FIXED 20000 0 <TODAY> 0 100
+OK coupon HOMNAY
+
+> coupon add TOITHIEU FIXED 30000 0 2099-12-31 300000 100
+OK coupon TOITHIEU
+
+> coupon add MOTLUOT PERCENT 5 0 2099-12-31 0 1
+OK coupon MOTLUOT
+
+# ===== Đơn 1. PERCENT không trần, giá lẻ: 299997 * 10% = 29999,7 -> làm tròn xuống 29999 =====
+> cart add an SKU-NON 3
+OK cart an SKU-NON 3
+
+> cart show an GIAM10
+subtotal=299997
+discount=29999
+shipping=30000
+total=299998
+
+> checkout an GIAM10
+OK order 1 total=299998
+
+# ===== Đơn 2. PERCENT có trần, chạm trần: 400000 * 20% = 80000 -> giảm 50000 =====
+> cart add binh SKU-QUAN 1
+OK cart binh SKU-QUAN 1
+
+> cart show binh GIAM20MAX50
+subtotal=400000
+discount=50000
+shipping=30000
+total=380000
+
+> checkout binh GIAM20MAX50
+OK order 2 total=380000
+
+# ===== Đơn 3. PERCENT có trần, không chạm trần: 70000 * 20% = 14000 =====
+> cart add chi SKU-TAT 2
+OK cart chi SKU-TAT 2
+
+> cart show chi GIAM20MAX50
+subtotal=70000
+discount=14000
+shipping=30000
+total=86000
+
+> checkout chi GIAM20MAX50
+OK order 3 total=86000
+
+# ===== Đơn 4. FIXED lớn hơn tạm tính: giảm 300000 nhưng tạm tính chỉ 210000 =====
+> cart add dung SKU-VI 1
+OK cart dung SKU-VI 1
+
+> cart show dung BOT300K
+subtotal=210000
+discount=210000
+shipping=30000
+total=30000
+
+> checkout dung BOT300K
+OK order 4 total=30000
+
+# ===== Đơn 5. Đơn tối thiểu: thiếu thì lỗi, đúng bằng 300000 thì được =====
+> cart add hoa-mai SKU-AO 1
+OK cart hoa-mai SKU-AO 1
+
+> cart show hoa-mai TOITHIEU
+ERROR COUPON_MIN_ORDER_NOT_MET
+
+> checkout hoa-mai TOITHIEU
+ERROR COUPON_MIN_ORDER_NOT_MET
+
+> cart remove hoa-mai SKU-AO
+OK cart hoa-mai SKU-AO removed
+
+> cart add hoa-mai SKU-AO 2
+OK cart hoa-mai SKU-AO 2
+
+> cart show hoa-mai TOITHIEU
+subtotal=300000
+discount=30000
+shipping=30000
+total=300000
+
+> checkout hoa-mai TOITHIEU
+OK order 5 total=300000
+
+# ===== Đơn 6. FIXED nhỏ hơn tạm tính, giỏ 2 sản phẩm =====
+> cart add cong-ty-abc SKU-AO 1
+OK cart cong-ty-abc SKU-AO 1
+
+> cart add cong-ty-abc SKU-TAT 1
+OK cart cong-ty-abc SKU-TAT 1
+
+> cart show cong-ty-abc BOT50K
+subtotal=185000
+discount=50000
+shipping=30000
+total=165000
+
+> checkout cong-ty-abc BOT50K
+OK order 6 total=165000
+
+# ===== Đơn 7. Mã hết hạn hôm qua thì lỗi, hết hạn đúng hôm nay vẫn dùng được =====
+> cart add giang SKU-TAT 1
+OK cart giang SKU-TAT 1
+
+> cart show giang HETHAN
+ERROR COUPON_EXPIRED
+
+> checkout giang HETHAN
+ERROR COUPON_EXPIRED
+
+> cart show giang HOMNAY
+subtotal=35000
+discount=20000
+shipping=30000
+total=45000
+
+> checkout giang HOMNAY
+OK order 7 total=45000
+
+# ===== Đơn 8. Một khách dùng lại mã đã dùng thì lỗi, checkout không mã thì được =====
+> cart add an SKU-TAT 1
+OK cart an SKU-TAT 1
+
+> checkout an GIAM10
+ERROR COUPON_ALREADY_USED
+
+> cart show an
+subtotal=35000
+discount=0
+shipping=30000
+total=65000
+
+> checkout an
+OK order 8 total=65000
+
+# ===== Đơn 9. Mã 1 lượt: khách đầu dùng được, khách sau hết lượt =====
+> cart add binh SKU-TAT 2
+OK cart binh SKU-TAT 2
+
+> checkout binh MOTLUOT
+OK order 9 total=96500
+
+> cart add chi SKU-NON 1
+OK cart chi SKU-NON 1
+
+> checkout chi MOTLUOT
+ERROR COUPON_USAGE_LIMIT_REACHED
+
+> checkout chi KHONGCO
+ERROR COUPON_NOT_FOUND
+
+# ===== Giỏ rỗng =====
+> cart show khach-moi
+ERROR CART_EMPTY
+
+> checkout khach-moi
+ERROR CART_EMPTY
+
+# ===== Đơn 10. Hết hàng: 2 khách cùng giữ chiếc đồng hồ cuối =====
+> cart add hai SKU-DONG 2
+OK cart hai SKU-DONG 2
+
+> cart add lan SKU-DONG 1
+OK cart lan SKU-DONG 1
+
+> checkout hai
+OK order 10 total=5030000
+
+> checkout lan
+ERROR OUT_OF_STOCK
+
+> product show SKU-DONG
+SKU-DONG Dong-ho 2500000 0
+
+> cart add kim SKU-DONG 5
+ERROR OUT_OF_STOCK
+
+> cart add an SKU-KHONG-CO 1
+ERROR PRODUCT_NOT_FOUND
+
+# ===== Đơn 11. Thanh toán thất bại thì không tạo đơn, không đổi tồn kho, giữ nguyên giỏ =====
+> cart remove lan SKU-DONG
+OK cart lan SKU-DONG removed
+
+> cart add lan SKU-VI 1
+OK cart lan SKU-VI 1
+
+> payment set fail
+OK payment fail
+
+> checkout lan
+ERROR PAYMENT_FAILED
+
+> product show SKU-VI
+SKU-VI Vi-da 210000 4
+
+> cart show lan
+subtotal=210000
+discount=0
+shipping=30000
+total=240000
+
+> payment set ok
+OK payment ok
+
+> checkout lan
+OK order 11 total=240000
+
+# ===== Trạng thái đơn =====
+> order show 1
+order 1 an PAID total=299998
+
+> order ship 1
+OK order 1 SHIPPING
+
+> order complete 1
+OK order 1 COMPLETED
+
+> order show 1
+order 1 an COMPLETED total=299998
+
+> order ship 2
+OK order 2 SHIPPING
+
+> order show 2
+order 2 binh SHIPPING total=380000
+
+> order show 3
+order 3 chi PAID total=86000
+
+# Hành vi hiện tại: complete một đơn chưa ship vẫn OK. Ghi lại, không sửa trong NT1.
+> order complete 3
+OK order 3 COMPLETED
+
+> order show 3
+order 3 chi COMPLETED total=86000
+
+> order show 999
+ERROR ORDER_NOT_FOUND
+
+> order ship 999
+ERROR ORDER_NOT_FOUND
+
+# ===== Lệnh không hợp lệ =====
+> hello
+ERROR UNKNOWN_COMMAND
+
+> report weekly
+ERROR UNKNOWN_COMMAND
+
+# ===== Báo cáo =====
+> report revenue <TODAY>
+revenue <TODAY> orders=11 total=6737498
+
+> report revenue 2000-01-01
+revenue 2000-01-01 orders=0 total=0
+
+# SKU-AO và SKU-NON cùng bán 3, SKU-VI và SKU-DONG cùng bán 2: xem cách phá thế hoà
+> report top-products 3
+SKU-TAT qty=7
+SKU-AO qty=3
+SKU-NON qty=3
+
+> report top-products 99
+SKU-TAT qty=7
+SKU-AO qty=3
+SKU-NON qty=3
+SKU-DONG qty=2
+SKU-VI qty=2
+SKU-QUAN qty=1
+
+> report discounts
+BOT300K uses=1 discount=210000
+BOT50K uses=1 discount=50000
+GIAM10 uses=1 discount=29999
+GIAM20MAX50 uses=2 discount=64000
+HOMNAY uses=1 discount=20000
+MOTLUOT uses=1 discount=3500
+TOITHIEU uses=1 discount=30000
+
+> report export csv
+order_id,date,customer,subtotal,discount,shipping,total
+1,<TODAY>,an,299997,29999,30000,299998
+2,<TODAY>,binh,400000,50000,30000,380000
+3,<TODAY>,chi,70000,14000,30000,86000
+4,<TODAY>,dung,210000,210000,30000,30000
+5,<TODAY>,hoa-mai,300000,30000,30000,300000
+6,<TODAY>,cong-ty-abc,185000,50000,30000,165000
+7,<TODAY>,giang,35000,20000,30000,45000
+8,<TODAY>,an,35000,0,30000,65000
+9,<TODAY>,binh,70000,3500,30000,96500
+10,<TODAY>,hai,5000000,0,30000,5030000
+11,<TODAY>,lan,210000,0,30000,240000
+
