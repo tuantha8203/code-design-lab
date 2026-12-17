@@ -6,7 +6,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ProductRepository {
@@ -99,6 +101,52 @@ public class ProductRepository {
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    // CR13: ghi giá cho nhiều SKU trong MỘT transaction: hoặc tất cả, hoặc không gì cả
+    // như mọi hàm ghi khác, phải xoá cache (đây là hàm ghi thứ năm)
+    public void updatePrices(Map<String, Long> prices) {
+        String sql = "UPDATE products SET price = ? WHERE sku = ?";
+        try (Connection connection = database.getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                for (Map.Entry<String, Long> entry : prices.entrySet()) {
+                    statement.setLong(1, entry.getValue());
+                    statement.setString(2, entry.getKey());
+                    statement.addBatch();
+                }
+                statement.executeBatch();
+                connection.commit();
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+                for (String sku : prices.keySet()) {
+                    cache.remove(sku);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    // CR13: mọi SKU, sắp theo SKU (cho "price discount ... all")
+    // là một câu SELECT vào bảng products nên cũng tăng bộ đếm của CR8
+    public List<String> findAllSkus() {
+        String sql = "SELECT sku FROM products ORDER BY sku";
+        queryCount++;
+        List<String> skus = new ArrayList<>();
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            try (ResultSet row = statement.executeQuery()) {
+                while (row.next()) {
+                    skus.add(row.getString("sku"));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return skus;
     }
 
     // CR8

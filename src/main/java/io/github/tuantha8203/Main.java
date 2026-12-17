@@ -42,8 +42,9 @@ public class Main {
         CustomerService customerService = new CustomerService(customerRepository);
         OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, couponRepository, paymentService, emailService, smsService, customerRepository);
         ReportService reportService = new ReportService(orderRepository);
+        PriceService priceService = new PriceService(productRepository);
 
-        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, smsService, customerService, callLog);
+        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, smsService, customerService, callLog, priceService);
         this.apiServer = new ApiServer(productService, cartService, orderService, lock);
     }
 

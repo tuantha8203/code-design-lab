@@ -6,6 +6,7 @@ import io.github.tuantha8203.service.*;
 
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 
 public class ShopController {
 
@@ -18,8 +19,9 @@ public class ShopController {
     private final SmsService smsService;
     private final CustomerService customerService;
     private final CallLog callLog;
+    private final PriceService priceService;
 
-    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, SmsService smsService, CustomerService customerService, CallLog callLog) {
+    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, SmsService smsService, CustomerService customerService, CallLog callLog, PriceService priceService) {
         this.productService = productService;
         this.cartService = cartService;
         this.couponService = couponService;
@@ -29,6 +31,7 @@ public class ShopController {
         this.smsService = smsService;
         this.customerService = customerService;
         this.callLog = callLog;
+        this.priceService = priceService;
     }
 
     public String handle(String command) {
@@ -227,6 +230,42 @@ public class ShopController {
                 return "ERROR " + e.getMessage();
             }
             return "OK product " + sku + " limit " + limit;
+        }
+        // === CR13: ĐỔI GIÁ, HOÀN TÁC ===
+        if (parts[0].equals("price") && parts[1].equals("set")) {
+            String sku = parts[2];
+            long price = Long.parseLong(parts[3]);
+            try {
+                priceService.setPrice(sku, price);
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+            return "OK price " + sku + " " + price;
+        }
+        if (parts[0].equals("price") && parts[1].equals("discount")) {
+            int percent = Integer.parseInt(parts[2]);
+            List<String> skus = Arrays.asList(Arrays.copyOfRange(parts, 3, parts.length));
+            int count;
+            try {
+                count = priceService.discount(percent, skus);
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+            return "OK price discount " + percent + "% " + count + " products";
+        }
+        if (parts[0].equals("price") && parts[1].equals("undo")) {
+            try {
+                return "OK undo " + priceService.undo();
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+        }
+        if (parts[0].equals("price") && parts[1].equals("redo")) {
+            try {
+                return "OK redo " + priceService.redo();
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
         }
         return "ERROR UNKNOWN_COMMAND";
     }
