@@ -14,30 +14,46 @@ import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /*
- * Test đầu-cuối cho giai đoạn 1. Test chỉ gọi ShopApp.handle(lệnh) và so chuỗi trả về,
+ * Test đầu-cuối cho cả chương trình. Test chỉ gọi Main.handle(lệnh) và so chuỗi trả về,
  * không biết gì về class bên trong, nên vẫn dùng được suốt giai đoạn 2.
+ * Test REST API (CR12) nằm ở ApiE2ETest. Unit test tính giá (CR4) nằm ở service/CartServicePricingTest.
  *
  * LỆNH                                                               KẾT QUẢ KHI THÀNH CÔNG
  * product add <sku> <tên> <giá> <tồn kho>                            OK product <sku>
  * product show <sku>                                                 <sku> <tên> <giá> <tồn kho>
- * coupon add <mã> <PERCENT|FIXED> <giá trị> <giảm tối đa> <hạn dùng> <đơn tối thiểu> <số lượt>
+ * product limit <sku> <n>                                            OK product <sku> limit <n>                (CR11)
+ * price set <sku> <giá>                                              OK price <sku> <giá>                      (CR13)
+ * price discount <%> <sku...|all>                                    OK price discount <%>% <n> products       (CR13)
+ * price undo / price redo                                            OK undo <mô tả> / OK redo <mô tả>         (CR13)
+ * coupon add <mã> <PERCENT|FIXED|FREESHIP|BUY2GET1> <giá trị> <giảm tối đa> <hạn dùng> <đơn tối thiểu> <số lượt>
  *                                                                    OK coupon <mã>
  * cart add <khách> <sku> <số lượng>                                  OK cart <khách> <sku> <số lượng>
  * cart remove <khách> <sku>                                          OK cart <khách> <sku> removed
- * cart show <khách> [mã]                                             subtotal=..\ndiscount=..\nshipping=..\ntotal=..
- * checkout <khách> [mã]                                              OK order <id> total=<tổng>
+ * cart shipping <khách> <STANDARD|EXPRESS|PICKUP>                    OK shipping <khách> <phương thức>         (CR10)
+ * cart show <khách> [mã1] [mã2]                                      subtotal=..\ndiscount=..\nshipping=..\ntotal=..
+ * checkout <khách> [mã1] [mã2]                                       OK order <id> total=<tổng>
  * order show <id>                                                    order <id> <khách> <trạng thái> total=<tổng>
  * order ship <id> / order complete <id>                              OK order <id> SHIPPING / COMPLETED
+ * order cancel <id>                                                  OK order <id> CANCELLED                   (CR7)
+ * points show <khách>                                                points <khách> <điểm>                     (CR6)
+ * customer block <khách> / customer unblock <khách>                  OK customer <khách> blocked / unblocked   (CR11)
+ * shop maintenance <on|off>                                          OK maintenance <on|off>                   (CR11)
  * report revenue <yyyy-MM-dd>                                        revenue <ngày> orders=<số đơn> total=<tổng>
  * report top-products <n>                                            mỗi dòng: <sku> qty=<số lượng>
  * report discounts                                                   mỗi dòng: <mã> uses=<lượt> discount=<tổng giảm>
  * report export csv                                                  nội dung CSV
- * payment set <ok|fail|random>                                       OK payment <ok|fail|random>
+ * report export json                                                 mảng JSON trên một dòng                   (CR9)
+ * payment set <ok|fail|random>                                       OK payment <chế độ>
+ * payment set down <n>                                               OK payment down <n>                       (CR8)
+ * payment gateway <fakepay|quickpay>                                 OK payment gateway <tên>                  (CR5)
+ * sms set <ok|fail> / sms set down <n>                               OK sms <chế độ> / OK sms down <n>         (CR6, CR8)
+ * log show                                                           các dòng log nối bằng "\n"                (CR8)
+ * stats product-queries / stats reset                                product-queries <n> / OK stats reset      (CR8)
  *
- * QUY TẮC
+ * QUY TẮC CHUNG (luật riêng của từng CR nằm trong docs/cr/)
  * - Tiền là số nguyên VND. Tên sản phẩm là một từ, không có dấu cách.
  * - Kết quả nhiều dòng nối bằng "\n", không có "\n" ở cuối.
- * - Phí ship cố định 30000. Mã giảm giá chỉ giảm trên tạm tính (subtotal), không giảm phí ship.
+ * - Phí ship mặc định 30000 (STANDARD). Mã giảm giá chỉ giảm trên tạm tính (subtotal), không giảm phí ship.
  * - PERCENT: giảm = subtotal * giá trị / 100, làm tròn xuống, không vượt "giảm tối đa" (0 = không giới hạn).
  * - FIXED: giảm = giá trị, nhưng không vượt subtotal. Cột "giảm tối đa" ghi 0.
  * - Mã còn hạn tới hết ngày hạn dùng. Đủ điều kiện khi subtotal >= đơn tối thiểu.
@@ -49,7 +65,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * MÃ LỖI (in ra "ERROR <mã>")
  * PRODUCT_NOT_FOUND, OUT_OF_STOCK, CART_EMPTY, COUPON_NOT_FOUND, COUPON_EXPIRED,
  * COUPON_MIN_ORDER_NOT_MET, COUPON_ALREADY_USED, COUPON_USAGE_LIMIT_REACHED,
- * PAYMENT_FAILED, ORDER_NOT_FOUND, UNKNOWN_COMMAND
+ * PAYMENT_FAILED, ORDER_NOT_FOUND, UNKNOWN_COMMAND,
+ * COUPON_COMBINATION_NOT_ALLOWED (CR3),
+ * INVALID_STATUS, REFUND_FAILED, REFUND_NOT_SUPPORTED (CR7),
+ * SHIPPING_METHOD_NOT_FOUND, COUPON_NOT_APPLICABLE (CR10),
+ * SHOP_CLOSED, CUSTOMER_BLOCKED, QUANTITY_LIMIT_EXCEEDED, FIRST_ORDER_LIMIT (CR11),
+ * INVALID_PRICE, INVALID_PERCENT, NOTHING_TO_UNDO, NOTHING_TO_REDO (CR13)
  */
 class MainE2ETest {
 
@@ -975,88 +996,88 @@ class MainE2ETest {
             String expected = "order_id,date,customer,subtotal,discount,shipping,total,status\n" + "1," + TODAY + ",\"x,y\",150000,0,30000,180000,PAID\n" + "2," + TODAY + ",\"a\"\"b\",150000,0,30000,180000,PAID";
             assertEquals(expected, run("report export csv"));
         }
+    }
 
-        @Nested
-        @DisplayName("CR10: nhiều phương thức giao hàng")
-        class Cr10ShippingMethods {
+    @Nested
+    @DisplayName("CR10: nhiều phương thức giao hàng")
+    class Cr10ShippingMethods {
 
-            @BeforeEach
-            void addCart() {
-                run("cart add alice SKU1 2");   // tiền hàng 300000, tổng số lượng 2
-            }
+        @BeforeEach
+        void addCart() {
+            run("cart add alice SKU1 2");   // tiền hàng 300000, tổng số lượng 2
+        }
 
-            @Test
-            void defaultIsStandard() {
-                assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
-            }
+        @Test
+        void defaultIsStandard() {
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+        }
 
-            @Test
-            void setShippingMethod() {
-                assertEquals("OK shipping alice EXPRESS", run("cart shipping alice EXPRESS"));
-            }
+        @Test
+        void setShippingMethod() {
+            assertEquals("OK shipping alice EXPRESS", run("cart shipping alice EXPRESS"));
+        }
 
-            @Test
-            void unknownShippingMethod() {
-                assertEquals("ERROR SHIPPING_METHOD_NOT_FOUND", run("cart shipping alice ROCKET"));
-                assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
-            }
+        @Test
+        void unknownShippingMethod() {
+            assertEquals("ERROR SHIPPING_METHOD_NOT_FOUND", run("cart shipping alice ROCKET"));
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+        }
 
-            @Test
-            void expressFee() {
-                run("cart shipping alice EXPRESS");
-                // 40000 + 5000 × 2
-                assertEquals(breakdown(300000, 0, 50000, 350000), run("cart show alice"));
-                assertEquals("OK order 1 total=350000", run("checkout alice"));
-            }
+        @Test
+        void expressFee() {
+            run("cart shipping alice EXPRESS");
+            // 40000 + 5000 × 2
+            assertEquals(breakdown(300000, 0, 50000, 350000), run("cart show alice"));
+            assertEquals("OK order 1 total=350000", run("checkout alice"));
+        }
 
-            @Test
-            void expressCountsAllItems() {
-                run("cart add alice SKU2 1");   // tổng số lượng 3, tiền hàng 700000
-                run("cart shipping alice EXPRESS");
-                // 40000 + 5000 × 3
-                assertEquals(breakdown(700000, 0, 55000, 755000), run("cart show alice"));
-            }
+        @Test
+        void expressCountsAllItems() {
+            run("cart add alice SKU2 1");   // tổng số lượng 3, tiền hàng 700000
+            run("cart shipping alice EXPRESS");
+            // 40000 + 5000 × 3
+            assertEquals(breakdown(700000, 0, 55000, 755000), run("cart show alice"));
+        }
 
-            @Test
-            void pickupIsFree() {
-                run("cart shipping alice PICKUP");
-                assertEquals(breakdown(300000, 0, 0, 300000), run("cart show alice"));
-                assertEquals("OK order 1 total=300000", run("checkout alice"));
-            }
+        @Test
+        void pickupIsFree() {
+            run("cart shipping alice PICKUP");
+            assertEquals(breakdown(300000, 0, 0, 300000), run("cart show alice"));
+            assertEquals("OK order 1 total=300000", run("checkout alice"));
+        }
 
-            @Test
-            void freeshipWithExpress() {
-                run("coupon add SHIP FREESHIP 0 0 " + FUTURE + " 0 100");
-                run("cart shipping alice EXPRESS");
-                // 50000 - 30000
-                assertEquals(breakdown(300000, 0, 20000, 320000), run("cart show alice SHIP"));
-                assertEquals("OK order 1 total=320000", run("checkout alice SHIP"));
-            }
+        @Test
+        void freeshipWithExpress() {
+            run("coupon add SHIP FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart shipping alice EXPRESS");
+            // 50000 - 30000
+            assertEquals(breakdown(300000, 0, 20000, 320000), run("cart show alice SHIP"));
+            assertEquals("OK order 1 total=320000", run("checkout alice SHIP"));
+        }
 
-            @Test
-            void freeshipWithPickupNotApplicable() {
-                run("coupon add SHIP FREESHIP 0 0 " + FUTURE + " 0 100");
-                run("cart shipping alice PICKUP");
-                assertEquals("ERROR COUPON_NOT_APPLICABLE", run("cart show alice SHIP"));
-                assertEquals("ERROR COUPON_NOT_APPLICABLE", run("checkout alice SHIP"));
-                assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
-            }
+        @Test
+        void freeshipWithPickupNotApplicable() {
+            run("coupon add SHIP FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart shipping alice PICKUP");
+            assertEquals("ERROR COUPON_NOT_APPLICABLE", run("cart show alice SHIP"));
+            assertEquals("ERROR COUPON_NOT_APPLICABLE", run("checkout alice SHIP"));
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
+        }
 
-            @Test
-            void methodResetsAfterCheckout() {
-                run("cart shipping alice EXPRESS");
-                run("checkout alice");
-                run("cart add alice SKU1 1");
-                assertEquals(breakdown(150000, 0, 30000, 180000), run("cart show alice"));
-            }
+        @Test
+        void methodResetsAfterCheckout() {
+            run("cart shipping alice EXPRESS");
+            run("checkout alice");
+            run("cart add alice SKU1 1");
+            assertEquals(breakdown(150000, 0, 30000, 180000), run("cart show alice"));
+        }
 
-            @Test
-            void orderRemembersMethod() {
-                run("cart shipping alice EXPRESS");
-                run("checkout alice");
-                String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\"," + "\"subtotal\":300000,\"discount\":0,\"shipping\":50000,\"shippingMethod\":\"EXPRESS\",\"total\":350000," + "\"paymentGateway\":\"fakepay\",\"coupons\":[]," + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":150000}]}]";
-                assertEquals(expected, run("report export json"));
-            }
+        @Test
+        void orderRemembersMethod() {
+            run("cart shipping alice EXPRESS");
+            run("checkout alice");
+            String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\"," + "\"subtotal\":300000,\"discount\":0,\"shipping\":50000,\"shippingMethod\":\"EXPRESS\",\"total\":350000," + "\"paymentGateway\":\"fakepay\",\"coupons\":[]," + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":150000}]}]";
+            assertEquals(expected, run("report export json"));
         }
     }
 
@@ -1352,4 +1373,3 @@ class MainE2ETest {
         }
     }
 }
-
