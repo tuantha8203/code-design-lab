@@ -66,6 +66,7 @@ checkout giang HOMNAY
 
 # ===== Đơn 8. Một khách dùng lại mã đã dùng thì lỗi, checkout không mã thì được =====
 cart add an SKU-TAT 1
+cart show an GIAM10
 checkout an GIAM10
 cart show an
 checkout an
@@ -74,8 +75,17 @@ checkout an
 cart add binh SKU-TAT 2
 checkout binh MOTLUOT
 cart add chi SKU-NON 1
+cart show chi MOTLUOT
 checkout chi MOTLUOT
 checkout chi KHONGCO
+
+# ===== Thứ tự kiểm tra mã: NOT_FOUND -> EXPIRED -> MIN_ORDER_NOT_MET -> ALREADY_USED -> USAGE_LIMIT_REACHED =====
+# Mã vừa hết hạn vừa thiếu tối thiểu: mong đợi EXPIRED
+coupon add HETHANTOITHIEU PERCENT 10 0 <YESTERDAY> 1000000 100
+checkout chi HETHANTOITHIEU
+# binh đã dùng MOTLUOT, MOTLUOT cũng đã hết lượt: mong đợi ALREADY_USED
+cart add binh SKU-TAT 1
+checkout binh MOTLUOT
 
 # ===== Giỏ rỗng =====
 cart show khach-moi

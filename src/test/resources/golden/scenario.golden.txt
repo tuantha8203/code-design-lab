@@ -169,6 +169,12 @@ OK order 7 total=45000
 > cart add an SKU-TAT 1
 OK cart an SKU-TAT 1
 
+> cart show an GIAM10
+subtotal=35000
+discount=3500
+shipping=30000
+total=61500
+
 > checkout an GIAM10
 ERROR COUPON_ALREADY_USED
 
@@ -191,11 +197,32 @@ OK order 9 total=96500
 > cart add chi SKU-NON 1
 OK cart chi SKU-NON 1
 
+> cart show chi MOTLUOT
+subtotal=99999
+discount=4999
+shipping=30000
+total=125000
+
 > checkout chi MOTLUOT
 ERROR COUPON_USAGE_LIMIT_REACHED
 
 > checkout chi KHONGCO
 ERROR COUPON_NOT_FOUND
+
+# ===== Thứ tự kiểm tra mã: NOT_FOUND -> EXPIRED -> MIN_ORDER_NOT_MET -> ALREADY_USED -> USAGE_LIMIT_REACHED =====
+# Mã vừa hết hạn vừa thiếu tối thiểu: mong đợi EXPIRED
+> coupon add HETHANTOITHIEU PERCENT 10 0 <YESTERDAY> 1000000 100
+OK coupon HETHANTOITHIEU
+
+> checkout chi HETHANTOITHIEU
+ERROR COUPON_EXPIRED
+
+# binh đã dùng MOTLUOT, MOTLUOT cũng đã hết lượt: mong đợi ALREADY_USED
+> cart add binh SKU-TAT 1
+OK cart binh SKU-TAT 1
+
+> checkout binh MOTLUOT
+ERROR COUPON_ALREADY_USED
 
 # ===== Giỏ rỗng =====
 > cart show khach-moi
