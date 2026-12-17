@@ -15,14 +15,18 @@ public class ShopController {
     private final OrderService orderService;
     private final ReportService reportService;
     private final PaymentService paymentService;
+    private final SmsService smsService;
+    private final CustomerService customerService;
 
-    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService) {
+    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, SmsService smsService, CustomerService customerService) {
         this.productService = productService;
         this.cartService = cartService;
         this.couponService = couponService;
         this.orderService = orderService;
         this.reportService = reportService;
         this.paymentService = paymentService;
+        this.smsService = smsService;
+        this.customerService = customerService;
     }
 
     public String handle(String command) {
@@ -144,6 +148,15 @@ public class ShopController {
         }
         if (parts[0].equals("report") && parts[1].equals("export") && parts[2].equals("csv")) {
             return reportService.exportCsv();
+        }
+        // === PAYMENT GATEWAY ===
+        if (parts[0].equals("sms") && parts[1].equals("set")) {
+            smsService.setMode(parts[2]);
+            return "OK sms " + parts[2];
+        }
+        if (parts[0].equals("points") && parts[1].equals("show")) {
+            String customer = parts[2];
+            return "points " + customer + " " + customerService.getPoints(customer);
         }
         return "ERROR UNKNOWN_COMMAND";
     }

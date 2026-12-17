@@ -1,10 +1,7 @@
 package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.model.*;
-import io.github.tuantha8203.repository.CartRepository;
-import io.github.tuantha8203.repository.CouponRepository;
-import io.github.tuantha8203.repository.OrderRepository;
-import io.github.tuantha8203.repository.ProductRepository;
+import io.github.tuantha8203.repository.*;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -18,14 +15,18 @@ public class OrderService {
     private final CouponRepository couponRepository;
     private final PaymentService paymentService;
     private final EmailService emailService;
+    private final SmsService smsService;
+    private final CustomerRepository customerRepository;
 
-    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, CouponRepository couponRepository, PaymentService paymentService, EmailService emailService) {
+    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, CouponRepository couponRepository, PaymentService paymentService, EmailService emailService, SmsService smsService, CustomerRepository customerRepository) {
         this.orderRepository = orderRepository;
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
         this.couponRepository = couponRepository;
         this.paymentService = paymentService;
         this.emailService = emailService;
+        this.smsService = smsService;
+        this.customerRepository = customerRepository;
     }
 
     // couponCodes có thể rỗng (không dùng mã), tối đa 1 mã giảm tiền + 1 mã ship
@@ -150,7 +151,20 @@ public class OrderService {
 
         // 7. xoá giỏ, gửi email
         cartRepository.deleteByCustomer(customer);
-        emailService.sendOrderConfirmation(customer, orderId, total);
+        // cộng điểm thưởng: mỗi 10.000đ được 1 điểm
+        customerRepository.addPoints(customer, total / 10000);
+
+        // thông báo: mỗi việc một try / catch, lỗi không được làm hỏng đơn
+        try {
+            emailService.sendOrderConfirmation(customer, orderId, total);
+        } catch (RuntimeException e) {
+            System.err.println("[LOG] gửi email thất bại cho đơn #" + orderId + ": " + e.getMessage());
+        }
+        try {
+            smsService.sendOrderConfirmation(customer, orderId, total);
+        } catch (RuntimeException e) {
+            System.err.println("[LOG] gửi SMS thất bại cho đơn #" + orderId + ": " + e.getMessage());
+        }
 
         return order;
     }

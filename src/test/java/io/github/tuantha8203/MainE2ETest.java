@@ -595,5 +595,48 @@ class MainE2ETest {
             assertEquals("OK order 1 total=330000", run("checkout alice"));
         }
     }
+
+    @Nested
+    @DisplayName("CR6: gửi SMS và cộng điểm thưởng")
+    class Cr6NotificationsAndPoints {
+
+        @Test
+        void pointsAfterCheckout() {
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
+            assertEquals("points alice 33", run("points show alice"));
+        }
+
+        @Test
+        void pointsAccumulate() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 2 total=180000", run("checkout alice"));
+            assertEquals("points alice 51", run("points show alice"));
+        }
+
+        @Test
+        void pointsUnknownCustomer() {
+            assertEquals("points bob 0", run("points show bob"));
+        }
+
+        @Test
+        void smsFailDoesNotBreakCheckout() {
+            assertEquals("OK sms fail", run("sms set fail"));
+            run("cart add bob SKU1 1");
+            assertEquals("OK order 1 total=180000", run("checkout bob"));
+            assertEquals("order 1 bob PAID total=180000", run("order show 1"));
+            assertEquals("points bob 18", run("points show bob"));
+        }
+
+        @Test
+        void paymentFailGivesNoPoints() {
+            run("payment set fail");
+            run("cart add carol SKU1 1");
+            assertEquals("ERROR PAYMENT_FAILED", run("checkout carol"));
+            assertEquals("points carol 0", run("points show carol"));
+        }
+    }
 }
 
