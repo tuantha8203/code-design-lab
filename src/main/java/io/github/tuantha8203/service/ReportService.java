@@ -3,6 +3,7 @@ package io.github.tuantha8203.service;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.repository.OrderRepository;
+import io.github.tuantha8203.util.Json;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -118,11 +119,8 @@ public class ReportService {
      * Không escape thì JSON thành {@code "customer":"Shop "Hoa Mai""}: chuỗi bị đóng ngay sau chữ Shop.
      */
     private static String json(String value) {
-        if (value == null) {
-            return "null";
-        }
-        // escape \ trước, rồi mới tới "
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        // CR12: luật escape chuyển sang Json.quote để API dùng chung, chỉ còn 1 bản
+        return Json.quote(value);
     }
 
     /**
