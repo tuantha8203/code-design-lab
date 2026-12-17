@@ -166,6 +166,9 @@ public class ShopController {
         if (parts[0].equals("report") && parts[1].equals("export") && parts[2].equals("csv")) {
             return reportService.exportCsv();
         }
+        if (parts[0].equals("report") && parts[1].equals("export") && parts[2].equals("json")) {
+            return reportService.exportJson();
+        }
         // === PAYMENT GATEWAY ===
         if (parts[0].equals("sms") && parts[1].equals("set")) {
             // CR8: sms set down <n>

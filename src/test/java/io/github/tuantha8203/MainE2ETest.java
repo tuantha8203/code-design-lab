@@ -358,7 +358,7 @@ class MainE2ETest {
         @Test
         @DisplayName("Xuất CSV")
         void exportCsv() {
-            String expected = "order_id,date,customer,subtotal,discount,shipping,total\n" + "1," + TODAY + ",alice,300000,30000,30000,300000\n" + "2," + TODAY + ",bob,550000,50000,30000,530000";
+            String expected = "order_id,date,customer,subtotal,discount,shipping,total,status\n" + "1," + TODAY + ",alice,300000,30000,30000,300000,PAID\n" + "2," + TODAY + ",bob,550000,50000,30000,530000,PAID";
             assertEquals(expected, run("report export csv"));
         }
     }
@@ -931,6 +931,94 @@ class MainE2ETest {
             assertEquals("ERROR PRODUCT_NOT_FOUND", run("product show NEW"));
             assertEquals("OK product NEW", run("product add NEW Mu 50000 3"));
             assertEquals("NEW Mu 50000 3", run("product show NEW"));
+        }
+    }
+
+    @Nested
+    @DisplayName("CR9: xuất JSON và sửa CSV")
+    class Cr9Export {
+
+        // JSON của một đơn 1 × SKU1, không mã, trả bằng fakepay
+        // customer truyền vào phải là dạng ĐÃ escape theo JSON
+        private String oneShirtJson(int id, String customer, String status) {
+            return "{\"id\":" + id + ",\"date\":\"" + TODAY + "\",\"customer\":\"" + customer + "\",\"status\":\"" + status + "\","
+                    + "\"subtotal\":150000,\"discount\":0,\"shipping\":30000,\"total\":180000,"
+                    + "\"paymentGateway\":\"fakepay\",\"coupons\":[],"
+                    + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":1,\"unitPrice\":150000}]}";
+        }
+
+        @Test
+        void exportJsonEmpty() {
+            assertEquals("[]", run("report export json"));
+        }
+
+        @Test
+        void exportJsonOneOrder() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            assertEquals("[" + oneShirtJson(1, "alice", "PAID") + "]", run("report export json"));
+        }
+
+        @Test
+        void exportJsonCouponsAndLines() {
+            addSale10();
+            run("coupon add SHIP FREESHIP 0 0 " + FUTURE + " 0 100");
+            // thêm SKU2 trước, truyền SHIP trước: kết quả vẫn phải sắp theo SKU và theo mã
+            run("cart add alice SKU2 1");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=650000", run("checkout alice SHIP SALE10"));
+
+            String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\","
+                    + "\"subtotal\":700000,\"discount\":50000,\"shipping\":0,\"total\":650000,"
+                    + "\"paymentGateway\":\"fakepay\",\"coupons\":[\"SALE10\",\"SHIP\"],"
+                    + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":150000},"
+                    + "{\"sku\":\"SKU2\",\"quantity\":1,\"unitPrice\":400000}]}]";
+            assertEquals(expected, run("report export json"));
+        }
+
+        @Test
+        void exportJsonIncludesCancelled() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("cart add bob SKU1 1");
+            run("checkout bob");
+            run("order cancel 1");
+            assertEquals("[" + oneShirtJson(1, "alice", "CANCELLED") + "," + oneShirtJson(2, "bob", "PAID") + "]",
+                    run("report export json"));
+        }
+
+        @Test
+        void exportJsonEscapesQuote() {
+            run("cart add a\"b SKU1 1");
+            run("checkout a\"b");
+            // khách tên a"b → trong JSON là "a\"b"
+            assertEquals("[" + oneShirtJson(1, "a\\\"b", "PAID") + "]", run("report export json"));
+        }
+
+        @Test
+        void exportCsvHasStatus() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("cart add bob SKU1 1");
+            run("checkout bob");
+            run("order cancel 1");
+            String expected = "order_id,date,customer,subtotal,discount,shipping,total,status\n"
+                    + "1," + TODAY + ",alice,150000,0,30000,180000,CANCELLED\n"
+                    + "2," + TODAY + ",bob,150000,0,30000,180000,PAID";
+            assertEquals(expected, run("report export csv"));
+        }
+
+        @Test
+        void exportCsvEscapes() {
+            run("cart add x,y SKU1 1");
+            run("checkout x,y");
+            run("cart add a\"b SKU1 1");
+            run("checkout a\"b");
+            // x,y → "x,y"      a"b → "a""b"
+            String expected = "order_id,date,customer,subtotal,discount,shipping,total,status\n"
+                    + "1," + TODAY + ",\"x,y\",150000,0,30000,180000,PAID\n"
+                    + "2," + TODAY + ",\"a\"\"b\",150000,0,30000,180000,PAID";
+            assertEquals(expected, run("report export csv"));
         }
     }
 }

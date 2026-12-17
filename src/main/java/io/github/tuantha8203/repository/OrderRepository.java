@@ -72,6 +72,38 @@ public class OrderRepository {
         return lines;
     }
 
+    // CR9: mọi dòng hàng của mọi đơn, sắp theo đơn rồi theo SKU (1 truy vấn cho mọi đơn)
+    public List<OrderLine> findAllLines() {
+        String sql = "SELECT order_id, sku, quantity, unit_price FROM order_lines ORDER BY order_id, sku";
+        List<OrderLine> lines = new ArrayList<>();
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            try (ResultSet row = statement.executeQuery()) {
+                while (row.next()) {
+                    lines.add(new OrderLine(row.getLong("order_id"), row.getString("sku"), row.getInt("quantity"), row.getLong("unit_price")));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return lines;
+    }
+
+    // CR9: mọi mã đã dùng, mỗi phần tử là {order_id, coupon_code}, sắp theo đơn rồi theo mã
+    public List<String[]> findAllCouponCodes() {
+        String sql = "SELECT order_id, coupon_code FROM order_coupons ORDER BY order_id, coupon_code";
+        List<String[]> rows = new ArrayList<>();
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            try (ResultSet row = statement.executeQuery()) {
+                while (row.next()) {
+                    rows.add(new String[]{String.valueOf(row.getLong("order_id")), row.getString("coupon_code")});
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return rows;
+    }
+
     public void insertCoupon(long orderId, String couponCode, long discount) {
         String sql = "INSERT INTO order_coupons (order_id, coupon_code, discount) VALUES (?, ?, ?)";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
