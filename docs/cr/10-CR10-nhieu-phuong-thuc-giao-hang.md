@@ -2,7 +2,7 @@
 
 - **Nhánh:** `naive-cr`
 - **Nhật ký tổng:** [nhat-ky-dau.md](../nhat-ky-dau.md)
-- **Plan liên quan:** Strategy, Open/Closed, Replace Conditional with Polymorphism
+- **Plan liên quan:** Strategy, S2 (Open/Closed), Replace Conditional with Polymorphism
 
 ## Yêu cầu
 
@@ -19,11 +19,11 @@ mã FREESHIP xử lý khác nhau tuỳ phương thức.
 
 ### 2. Lệnh chọn phương thức
 
-```
-cart shipping <khách> <phương thức>   →   OK shipping <khách> <phương thức>
-```
+| Lệnh                                  | Kết quả                             |
+|---------------------------------------|-------------------------------------|
+| `cart shipping <khách> <phương thức>` | `OK shipping <khách> <phương thức>` |
+| Phương thức không tồn tại             | `ERROR SHIPPING_METHOD_NOT_FOUND`   |
 
-- Phương thức không tồn tại → `ERROR SHIPPING_METHOD_NOT_FOUND`.
 - Khách chưa chọn thì dùng `STANDARD`.
 - `cart show` và `checkout` tính phí theo phương thức đã chọn. Định dạng output giữ nguyên, chỉ con số `shipping=` thay
   đổi.
@@ -172,25 +172,25 @@ Ba thay đổi giống `showCart`, cộng thêm truyền phương thức vào `n
 
 ## Chỗ phải sửa
 
-| File                                  | Việc                                                                   |
-|---------------------------------------|------------------------------------------------------------------------|
-| `V9__add_shipping_methods.sql` (mới)  | Bảng `cart_shipping_methods`, cột `orders.shipping_method`             |
-| `service/ShippingFee.java` (mới)      | Luật phí và luật FREESHIP × phương thức                                |
-| `repository/CartRepository.java`      | `findShippingMethod`, `setShippingMethod`; `deleteByCustomer` xoá thêm |
-| `service/CartService.java`            | `setShippingMethod`; `showCart` tính phí theo phương thức              |
-| `service/OrderService.java`           | `checkout` tính phí theo phương thức, lưu vào đơn                      |
-| `model/Order.java`                    | Field `shippingMethod`, constructor                                    |
-| `repository/OrderRepository.java`     | `insert`, `findById`, `findAll`                                        |
-| `service/ReportService.java`          | Key `shippingMethod` trong JSON                                        |
-| `controller/ShopController.java`      | Nhánh `cart shipping`                                                  |
-| `service/CartServicePricingTest.java` | Class giả viết lại `findShippingMethod`                                |
-| `MainE2ETest.java`                    | Sửa test JSON CR9; nested class CR10                                   |
+| File                                         | Việc                                                                   |
+|----------------------------------------------|------------------------------------------------------------------------|
+| `V9__add_shipping_methods.sql` (mới)         | Bảng `cart_shipping_methods`, cột `orders.shipping_method`             |
+| `service/ShippingFee.java` (mới)             | Luật phí và luật FREESHIP × phương thức                                |
+| `repository/CartRepository.java`             | `findShippingMethod`, `setShippingMethod`; `deleteByCustomer` xoá thêm |
+| `service/CartService.java`                   | `setShippingMethod`; `showCart` tính phí theo phương thức              |
+| `service/OrderService.java`                  | `checkout` tính phí theo phương thức, lưu vào đơn                      |
+| `model/Order.java`                           | Field `shippingMethod`, constructor, getter / setter                   |
+| `repository/OrderRepository.java`            | `insert`, `findById`, `findAll`                                        |
+| `service/ReportService.java`                 | Key `shippingMethod` trong JSON                                        |
+| `controller/ShopController.java`             | Nhánh `cart shipping`                                                  |
+| `service/CartServicePricingTest.java` (test) | Class giả viết lại `findShippingMethod`                                |
+| `MainE2ETest.java`                           | Sửa test JSON CR9; nested class `Cr10ShippingMethods` (10 test)        |
 
 ## Cái giá còn lại
 
 - **Luật mã ship vẫn 2 bản** trong `showCart` và `checkout`. Chỉ phần tính phí được gom về `ShippingFee`, còn các kiểm
   tra hết hạn, đơn tối thiểu, đã dùng, hết lượt vẫn lặp.
-- **`ShippingFee` là chuỗi `if` theo tên phương thức**, ở 3 hàm. Thêm phương thức là sửa cả 3 hàm (Switch Statements).
+- **`ShippingFee` là chuỗi `if` theo tên phương thức**, ở 3 hàm. Thêm phương thức là sửa cả 3 hàm.
 - **`fee(method, totalQuantity)` chỉ đủ cho phương thức hiện có.** Phương thức cần cân nặng hay địa chỉ sẽ phải đổi chữ
   ký, kéo theo các chỗ gọi.
 - **`deleteByCustomer` có tác dụng phụ ẩn**: xoá cả phương thức giao. Ai gọi hàm này để "dọn giỏ" vì lý do khác cũng sẽ
@@ -203,7 +203,7 @@ Ba thay đổi giống `showCart`, cộng thêm truyền phương thức vào `n
 
 - **Strategy:** interface `ShippingMethod` với `fee(cart)` và `applyFreeship(fee)`. Mỗi phương thức một class. `ECONOMY`
   là class mới, nhận cả giỏ nên tự lấy cân nặng, không đổi chữ ký của ai.
-- **Open/Closed:** thêm phương thức không sửa `ShippingFee`, `CartService`, `OrderService`.
+- **S2 (Open/Closed):** thêm phương thức không sửa `ShippingFee`, `CartService`, `OrderService`.
 - **Replace Conditional with Polymorphism:** chuỗi `if (method.equals(...))` trở thành chọn object một lần, rồi gọi hàm
   của object đó.
 
@@ -215,37 +215,26 @@ Ba thay đổi giống `showCart`, cộng thêm truyền phương thức vào `n
 [ERROR] Tests run: 115, Failures: 12, Errors: 0, Skipped: 0
 ```
 
-12 test đỏ: 4 test JSON của CR9 vừa đổi kỳ vọng, cộng 8 trên 10 test CR10. Hai test `defaultIsStandard` và
-`methodResetsAfterCheckout` xanh ngay từ đầu, vì chưa có phương thức nào ngoài `STANDARD`. Chúng là lưới an toàn cho
-code mới.
+12 test đỏ: 4 test JSON của CR9 vừa đổi kỳ vọng, cộng 8 trên 10 test CR10. Hai test xanh ngay từ đầu là lưới an toàn cho
+code mới:
 
-### Sau khi sửa code, chưa sửa class giả CR4
+| Test                        | Vì sao đã xanh                                                 |
+|-----------------------------|----------------------------------------------------------------|
+| `defaultIsStandard`         | Chưa có phương thức nào ngoài `STANDARD`, phí vẫn 30.000đ      |
+| `methodResetsAfterCheckout` | Chưa có phương thức nào để nhớ, nên giỏ mới luôn là `STANDARD` |
 
-```
-[ERROR] Tests run: 115, Failures: 6, Errors: 7, Skipped: 0
-```
-
-- **7 Errors + 1 Failure: unit test CR4 hỏng.** `showCart` gọi `findShippingMethod`, `FakeCartRepository` không viết lại
-  hàm này, hàm thật chạy với `database = null` → `NullPointerException`. 8 trên 9 unit test CR4 hỏng. Test còn lại không
-  hỏng vì nó ném lỗi trước khi chạy tới dòng tính phí ship.
-- **5 Failures: JSON mất key `"shipping"`.** Khi thêm dòng `shippingMethod` vào `exportJson`, dòng `shipping` bị thay
-  mất thay vì giữ lại. 5 test so nguyên chuỗi JSON bắt được ngay.
-
-### Sau khi sửa class giả CR4
-
-```
-[ERROR] Tests run: 115, Failures: 5, Errors: 0, Skipped: 0
-```
-
-Còn 5 test JSON đỏ vì mất key `"shipping"`.
-
-### Sau khi khôi phục key `"shipping"`
+### Sau khi sửa code
 
 ```
 [INFO] Tests run: 115, Failures: 0, Errors: 0, Skipped: 0
 ```
 
-### `git --no-pager show --stat HEAD`
+Trước khi xanh có 2 lần chạy đỏ giữa chừng, xem Ghi chú.
+
+### Thống kê commit
+
+Commit `98910bc` (`cr10: shipping methods with per-method fees and freeship rules`). Lệnh:
+`git --no-pager show --stat HEAD`
 
 ```
 commit 98910bc50bd24cf0e293babc3d46870ec36884c9 (HEAD -> naive-cr)
@@ -270,30 +259,34 @@ Date:   Thu Dec 17 21:57:33 2026 +0700
 
 ### Số liệu
 
-| Chỉ số                        | Giá trị                                                                                                                                                                                                                                                                                                                                                                                        |
-|-------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Số file                       | 11: 7 file code cũ sửa + 2 file mới (`ShippingFee`, migration `V9`) + 2 file test                                                                                                                                                                                                                                                                                                              |
-| Số dòng                       | +225 -18                                                                                                                                                                                                                                                                                                                                                                                       |
-| Code cũ phải sửa              | `CartRepository` +33 -1, `CartService` +14 -2, `Order` +11 -1, `ShopController` +10, `OrderRepository` +9 -8, `OrderService` +7 -3, `ReportService` +1 -1 (tổng +85 -16)                                                                                                                                                                                                                       |
-| File mới                      | `ShippingFee` +37, `V9` +8                                                                                                                                                                                                                                                                                                                                                                     |
-| Test                          | `MainE2ETest` +88 -2 (10 test mới; 2 dòng kỳ vọng JSON của CR9 phải sửa); `CartServicePricingTest` +7 (class giả phải sửa)                                                                                                                                                                                                                                                                     |
-| Số chỗ phải sửa trong code cũ | 19: `CartService` 4 (`setShippingMethod`, vòng tiền hàng, dòng phí, dòng FREESHIP), `OrderService` 4 (vòng tiền hàng, dòng phí, dòng FREESHIP, `new Order`), `CartRepository` 3 (`deleteByCustomer`, `findShippingMethod`, `setShippingMethod`), `Order` 3 (field, constructor, getter / setter), `OrderRepository` 3 (`insert`, `findById`, `findAll`), `ReportService` 1, `ShopController` 1 |
-| Số test cũ phải sửa           | 5: 4 test JSON CR9 (qua 2 dòng kỳ vọng) + class giả của 9 unit test CR4 (8 test hỏng nếu không sửa)                                                                                                                                                                                                                                                                                            |
-| Bug                           | 1 bug gõ tay lúc sửa JSON (mất key `"shipping"`), test bắt được trước khi commit                                                                                                                                                                                                                                                                                                               |
-| Rủi ro                        | Luật mã ship vẫn 2 bản; `ShippingFee` là chuỗi `if`; `deleteByCustomer` có tác dụng phụ ẩn                                                                                                                                                                                                                                                                                                     |
+| Chỉ số              | Giá trị                                                                                                                                                                                                                                                                                                                                                                                                                          |
+|---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Số file             | 11: 7 file code cũ sửa + 2 file mới (`ShippingFee`, migration `V9`) + 2 file test                                                                                                                                                                                                                                                                                                                                                |
+| Số dòng             | +225 -18                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Code cũ phải sửa    | `CartRepository` +33 -1, `CartService` +14 -2, `Order` +11 -1, `ShopController` +10, `OrderRepository` +9 -8, `OrderService` +7 -3, `ReportService` +1 -1 (tổng +85 -16)                                                                                                                                                                                                                                                         |
+| File mới            | `ShippingFee` +37, `V9` +8                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Test                | `MainE2ETest` +88 -2 (10 test mới; 2 dòng kỳ vọng JSON của CR9 phải sửa); `CartServicePricingTest` +7 (class giả phải sửa)                                                                                                                                                                                                                                                                                                       |
+| Số chỗ phải sửa     | 21: `CartService` 4 (`setShippingMethod`, vòng tiền hàng, dòng phí, dòng FREESHIP), `OrderService` 4 (vòng tiền hàng, dòng phí, dòng FREESHIP, `new Order`), `CartRepository` 3 (`deleteByCustomer`, `findShippingMethod`, `setShippingMethod`), `Order` 3 (field, constructor, getter / setter), `OrderRepository` 3 (`insert`, `findById`, `findAll`), `ReportService` 1, `ShopController` 1, 2 file mới (`ShippingFee`, `V9`) |
+| Số test cũ phải sửa | 5: 4 test JSON CR9 (qua 2 dòng kỳ vọng) + class giả của 9 unit test CR4 (8 test hỏng nếu không sửa)                                                                                                                                                                                                                                                                                                                              |
+| Bug                 | 1 bug gõ tay lúc sửa JSON (mất key `"shipping"`), test bắt được trước khi commit                                                                                                                                                                                                                                                                                                                                                 |
+| Rủi ro              | Luật mã ship vẫn 2 bản; `ShippingFee` là chuỗi `if`; `deleteByCustomer` có tác dụng phụ ẩn                                                                                                                                                                                                                                                                                                                                       |
 
 ### Ghi chú
 
 - **Rủi ro ghi ở CR9 đã xảy ra thật.** CR9 viết: "JSON viết tay bằng `StringBuilder`... quên một dấu là JSON hỏng, và
-  chỉ test so nguyên chuỗi mới phát hiện được." Ở CR10, chỉ thêm 1 key mà key bên cạnh bị mất. Không có lỗi biên dịch,
-  JSON vẫn đúng cú pháp, chỉ thiếu dữ liệu. 5 test so nguyên chuỗi bắt được. Không có các test đó thì phần mềm kế toán
-  sẽ nhận JSON thiếu phí ship mà không ai biết.
-- **Unit test CR4 là cái giá ẩn của Subclass and Override.** `showCart` gọi thêm 1 hàm repository, 8 trên 9 unit test
-  hỏng với `NullPointerException`, một lỗi chẳng liên quan gì tới logic tính giá mà các test đó kiểm tra. Class giả kế
-  thừa class thật mà chỉ viết lại vài hàm (Refused Bequest), nên mọi hàm mới của class thật đều là một quả mìn.
+  chỉ test so nguyên chuỗi mới phát hiện được." Ở CR10, chỉ thêm 1 key mà key bên cạnh bị mất: dòng `shipping` bị thay
+  bằng dòng `shippingMethod` thay vì giữ lại. Không có lỗi biên dịch, JSON vẫn đúng cú pháp, chỉ thiếu dữ liệu. 5 test
+  so nguyên chuỗi bắt được: sau khi sửa class giả CR4, lần chạy còn `Tests run: 115, Failures: 5`, đúng 5 test JSON.
+  Không có các test đó thì phần mềm kế toán sẽ nhận JSON thiếu phí ship mà không ai biết.
+- **Unit test CR4 là cái giá ẩn của Subclass and Override.** Sửa code xong mà chưa sửa class giả thì lần chạy ra
+  `Tests run: 115, Failures: 6, Errors: 7`. Trong đó 7 Errors và 1 Failure là unit test CR4: `showCart` gọi thêm
+  `findShippingMethod`, `FakeCartRepository` chưa viết lại hàm này, hàm thật chạy với `database = null` →
+  `NullPointerException`. 8 trên 9 unit test hỏng với một lỗi chẳng liên quan gì tới logic tính giá mà chúng kiểm tra.
+  Test còn lại không hỏng vì nó ném lỗi trước khi chạy tới dòng tính phí ship. Class giả kế thừa class thật mà chỉ viết
+  lại vài hàm, nên mọi hàm mới của class thật đều là một quả mìn (Refused Bequest).
 - **Gom luật phí vào `ShippingFee` giúp `showCart` và `checkout` không lệch nhau về phí.** Các test `expressFee`,
   `pickupIsFree`, `freeshipWithExpress` kiểm tra cả hai lệnh và đều xanh ngay lần đầu. Nhưng luật mã ship (hết hạn, đơn
-  tối thiểu, đã dùng, hết lượt) vẫn 2 bản như CR3.
+  tối thiểu, đã dùng, hết lượt) vẫn 2 bản như CR3 (Duplicated Code).
 - **`ShippingFee` có 3 hàm, mỗi hàm một chuỗi `if` theo tên phương thức.** Thêm `ECONOMY` phải sửa cả 3. Nếu `ECONOMY`
   cần cân nặng thì còn phải đổi chữ ký `fee`, kéo theo 2 chỗ gọi (Switch Statements, Shotgun Surgery).
 - **Constructor `Order` lên 11 tham số.** Lần thứ hai liên tiếp (sau CR7) thêm 1 field vào `Order` kéo theo sửa 3 chỗ
@@ -306,8 +299,8 @@ Date:   Thu Dec 17 21:57:33 2026 +0700
 | Chỉ số                                                       | Bản thô                                                                                                                                             | Sau refactor |
 |--------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|--------------|
 | Số file                                                      | 11                                                                                                                                                  |              |
-| Số dòng                                                      | +225 -18                                                                                                                                            |              |
-| Số chỗ phải sửa trong code cũ                                | 19                                                                                                                                                  |              |
+| Số dòng                                                      | +225 -18 (code cũ +85 -16)                                                                                                                          |              |
+| Số chỗ phải sửa                                              | 21                                                                                                                                                  |              |
 | Số test cũ phải sửa                                          | 5 (4 test JSON + class giả CR4)                                                                                                                     |              |
 | Luật phí ship nằm ở mấy chỗ                                  | 1 (`ShippingFee`), nhưng 3 hàm cùng `if` theo tên phương thức                                                                                       |              |
 | Thêm phương thức `ECONOMY` (theo cân nặng) tốn bao nhiêu chỗ | Migration + `Product` + `ProductRepository` + lệnh `product add`; đổi chữ ký `ShippingFee.fee` và 2 chỗ gọi; thêm nhánh vào 3 hàm của `ShippingFee` |              |

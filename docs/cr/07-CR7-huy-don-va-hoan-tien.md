@@ -2,19 +2,19 @@
 
 - **Nhánh:** `naive-cr`
 - **Nhật ký tổng:** [nhat-ky-dau.md](../nhat-ky-dau.md)
-- **Plan liên quan:** State, Observer (P11), LSP / ISP
+- **Plan liên quan:** P10 (State), P11 (Observer), S3 (Liskov Substitution), S4 (Interface Segregation)
 
 ## Yêu cầu
 
 Cho phép huỷ đơn **chưa giao** và hoàn tiền cho khách. Huỷ đơn phải trả lại mọi thứ mà `checkout` đã lấy đi.
 
-### Lệnh mới
+### 1. Lệnh mới
 
 ```
 order cancel <id>   →   OK order <id> CANCELLED
 ```
 
-### Luật chuyển trạng thái
+### 2. Luật chuyển trạng thái
 
 | Từ         | Lệnh             | Sang        |
 |------------|------------------|-------------|
@@ -25,7 +25,7 @@ order cancel <id>   →   OK order <id> CANCELLED
 Mọi chuyển khác đều bị từ chối, trả về `ERROR INVALID_STATUS`, đơn giữ nguyên. Ví dụ: giao đơn hai lần, hoàn tất đơn
 chưa giao, huỷ đơn đang giao, huỷ hai lần, giao đơn đã huỷ.
 
-### Huỷ đơn phải trả lại
+### 3. Huỷ đơn phải trả lại
 
 | # | Việc                | Ghi chú                                                            |
 |---|---------------------|--------------------------------------------------------------------|
@@ -37,7 +37,7 @@ chưa giao, huỷ đơn đang giao, huỷ hai lần, giao đơn đã huỷ.
 
 Không đảo ngược: giỏ hàng (không khôi phục giỏ cũ), dòng `orders` / `order_lines` / `order_coupons` (giữ làm lịch sử).
 
-### Thứ tự kiểm tra lỗi
+### 4. Thứ tự kiểm tra lỗi
 
 | # | Điều kiện                                            | Kết quả                      |
 |---|------------------------------------------------------|------------------------------|
@@ -48,7 +48,7 @@ Không đảo ngược: giỏ hàng (không khôi phục giỏ cũ), dòng `orde
 
 Lỗi 1–4 thì **không thay đổi gì cả**: đơn vẫn `PAID`, kho, điểm, mã giữ nguyên.
 
-### Báo cáo bỏ qua đơn `CANCELLED`
+### 5. Báo cáo bỏ qua đơn `CANCELLED`
 
 `report revenue`, `report top-products`, `report discounts`. Riêng `report export csv` giữ nguyên (xem "Cái giá còn
 lại").
@@ -187,7 +187,7 @@ Thêm điều kiện `status <> 'CANCELLED'` vào 5 truy vấn: `countByCoupon`,
 | File                                          | Việc                                                                                          |
 |-----------------------------------------------|-----------------------------------------------------------------------------------------------|
 | `V8__add_payment_gateway_to_orders.sql` (mới) | Thêm cột `payment_gateway`                                                                    |
-| `model/Order.java`                            | Field `paymentGateway`, constructor, getter                                                   |
+| `model/Order.java`                            | Field `paymentGateway`, constructor, getter / setter                                          |
 | `repository/OrderRepository.java`             | `insert`, `findById`, `findAll` đọc / ghi cột mới; thêm `findLines`; lọc đơn huỷ ở 5 truy vấn |
 | `repository/ProductRepository.java`           | Thêm `increaseStock`                                                                          |
 | `service/PaymentService.java`                 | Thêm `refund(gateway, amount)`                                                                |
@@ -195,7 +195,7 @@ Thêm điều kiện `status <> 'CANCELLED'` vào 5 truy vấn: `countByCoupon`,
 | `service/SmsService.java`                     | Thêm hàm gửi thông báo huỷ                                                                    |
 | `service/OrderService.java`                   | `checkout` lưu cổng; `shipOrder`, `completeOrder` kiểm tra trạng thái; thêm `cancelOrder`     |
 | `controller/ShopController.java`              | Nhánh `order cancel`                                                                          |
-| `MainE2ETest.java`                            | Nested class CR7                                                                              |
+| `MainE2ETest.java`                            | Nested class `Cr7CancelOrder` (13 test)                                                       |
 
 ## Cái giá còn lại
 
@@ -213,10 +213,10 @@ Thêm điều kiện `status <> 'CANCELLED'` vào 5 truy vấn: `countByCoupon`,
 
 ## Hướng lâu dài
 
-- **State:** trạng thái đơn là enum hoặc object. Luật "từ đâu được đi đâu" nằm một chỗ, không rải trong các hàm.
-- **LSP / ISP:** cổng thanh toán là interface. Cổng nào hoàn tiền được thì có thêm khả năng `Refundable`. Không bắt
-  QuickPay giả vờ có `refund` rồi ném lỗi.
-- **Observer (P11):** phát sự kiện "đơn đã huỷ". Kho, điểm, thông báo là các listener, giống "đơn đã thanh toán" ở CR6.
+- **P10 (State):** trạng thái đơn là enum hoặc object. Luật "từ đâu được đi đâu" nằm một chỗ, không rải trong các hàm.
+- **S3 (Liskov Substitution), S4 (Interface Segregation):** cổng thanh toán là interface. Cổng nào hoàn tiền được thì có
+  thêm khả năng `Refundable`. Không bắt QuickPay giả vờ có `refund` rồi ném lỗi.
+- **P11 (Observer):** phát sự kiện "đơn đã huỷ". Kho, điểm, thông báo là các listener, giống "đơn đã thanh toán" ở CR6.
 - **Transaction (db-lab):** đổi trạng thái, cộng kho, trừ điểm trong cùng một transaction.
 
 ## Kết quả trên bản thô
@@ -232,8 +232,8 @@ Cả 13 test CR7 đều đỏ:
 - 11 test đỏ vì `order cancel` chưa tồn tại (trả về `ERROR UNKNOWN_COMMAND`), hoặc vì báo cáo còn tính đơn đáng lẽ đã
   huỷ.
 - `cannotShipTwice` và `cannotCompletePaidOrder` không dùng lệnh `cancel`, nhưng vẫn đỏ. Lý do là `ship` / `complete`
-  chưa kiểm tra trạng thái, lần giao thứ hai và lần hoàn tất đơn chưa giao đều trả `OK`. Đây là lỗi có sẵn từ tính năng
-  8, test CR7 mới làm nó lộ ra.
+  chưa kiểm tra trạng thái, nên lần giao thứ hai và lần hoàn tất đơn chưa giao đều trả `OK`. Đây là lỗi có sẵn từ tính
+  năng 8, test CR7 mới làm nó lộ ra.
 
 ### Sau khi sửa code
 
@@ -241,7 +241,9 @@ Cả 13 test CR7 đều đỏ:
 [INFO] Tests run: 85, Failures: 0, Errors: 0, Skipped: 0
 ```
 
-### `git --no-pager show --stat HEAD`
+### Thống kê commit
+
+Commit `bb4af93` (`cr7: cancel order with refund and status rules`). Lệnh: `git --no-pager show --stat HEAD`
 
 ```
 commit bb4af9381c57a6ceffe6e1c40471b63f608a7443 (HEAD -> naive-cr)
@@ -265,31 +267,33 @@ Date:   Thu Dec 17 14:08:17 2026 +0700
 
 ### Số liệu
 
-| Chỉ số                        | Giá trị                                                                                                                                                                                                                                                                                                                                  |
-|-------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Số file                       | 10: 8 file code cũ sửa + 1 migration + 1 test. Không có file code mới nào.                                                                                                                                                                                                                                                               |
-| Số dòng                       | +302 -42                                                                                                                                                                                                                                                                                                                                 |
-| Code cũ phải sửa              | `OrderRepository` +42 -38, `OrderService` +49 -1, `PaymentService` +23, `ProductRepository` +12, `Order` +11 -1, `ShopController` +9, `SmsService` +8 -2, `EmailService` +4 (tổng +158 -42)                                                                                                                                              |
-| Migration                     | +2                                                                                                                                                                                                                                                                                                                                       |
-| Test                          | +142 (13 test)                                                                                                                                                                                                                                                                                                                           |
-| Số chỗ phải sửa trong code cũ | 21: `OrderRepository` 9 (`insert`, `findById`, `findAll`, thêm `findLines`, lọc đơn huỷ ở 5 truy vấn), `OrderService` 4 (`checkout`, `shipOrder`, `completeOrder`, thêm `cancelOrder`), `Order` 3 (field, constructor, getter / setter), `ProductRepository` 1, `PaymentService` 1, `EmailService` 1, `SmsService` 1, `ShopController` 1 |
-| Bug                           | 1 bug cũ lộ ra và đã sửa: `ship` / `complete` không kiểm tra trạng thái (có từ tính năng 8)                                                                                                                                                                                                                                              |
-| Rủi ro                        | Không có transaction; `cancelOrder` là bản đảo ngược viết tay của `checkout`; luật lọc đơn huỷ lặp 5 lần                                                                                                                                                                                                                                 |
+| Chỉ số           | Giá trị                                                                                                                                                                                                                                                                                                                                                     |
+|------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Số file          | 10: 8 file code cũ sửa + 1 migration + 1 test. Không có class mới nào.                                                                                                                                                                                                                                                                                      |
+| Số dòng          | +302 -42                                                                                                                                                                                                                                                                                                                                                    |
+| Code cũ phải sửa | `OrderRepository` +42 -38, `OrderService` +49 -1, `PaymentService` +23, `ProductRepository` +12, `Order` +11 -1, `ShopController` +9, `SmsService` +8 -2, `EmailService` +4 (tổng +158 -42)                                                                                                                                                                 |
+| File mới         | `V8` +2                                                                                                                                                                                                                                                                                                                                                     |
+| Test             | +142 (13 test mới)                                                                                                                                                                                                                                                                                                                                          |
+| Số chỗ phải sửa  | 22: `OrderRepository` 9 (`insert`, `findById`, `findAll`, thêm `findLines`, lọc đơn huỷ ở 5 truy vấn), `OrderService` 4 (`checkout`, `shipOrder`, `completeOrder`, thêm `cancelOrder`), `Order` 3 (field, constructor, getter / setter), `ProductRepository` 1, `PaymentService` 1, `EmailService` 1, `SmsService` 1, `ShopController` 1, 1 file mới (`V8`) |
+| Bug              | 1 bug cũ lộ ra và đã sửa: `ship` / `complete` không kiểm tra trạng thái (có từ tính năng 8)                                                                                                                                                                                                                                                                 |
+| Rủi ro           | Không có transaction; `cancelOrder` là bản đảo ngược viết tay của `checkout`; luật lọc đơn huỷ lặp 5 lần                                                                                                                                                                                                                                                    |
 
 ### Ghi chú
 
-- **CR nặng nhất về số file cũ phải sửa:** 8 file. CR3 sửa 4 file, CR6 sửa 3. Ở CR7 chỉ có migration là file mới, mọi
-  thứ còn lại đều là sửa code cũ. Đây là Shotgun Surgery rõ nhất từ đầu đến giờ.
+- **Nặng nhất về số file cũ phải sửa, tính tới CR7:** 8 file. CR3 sửa 4 file, CR6 sửa 3. Ở CR7 chỉ có migration là file
+  mới, mọi thứ còn lại đều là sửa code cũ (Shotgun Surgery).
+- **`OrderService` có thêm một lý do để thay đổi:** vòng đời đơn (giao, hoàn tất, huỷ), bên cạnh mã giảm giá, thanh
+  toán, thông báo và điểm thưởng (Divergent Change).
 - **Thêm một field vào `Order` kéo theo sửa 3 chỗ tạo `Order`:** `checkout`, `findById`, `findAll`. Constructor 10 tham
   số, toàn `long` và `String` đứng cạnh nhau, truyền nhầm thứ tự thì compiler không phát hiện.
 - **Bug cũ lộ ra nhờ CR mới.** Test tính năng 8 chỉ đi đường đúng (`ship` rồi `complete`), nên không ai biết `complete`
   một đơn chưa giao vẫn được. Luật trạng thái mới cần test cho đường sai, và test đường sai mới làm bug lộ ra.
 - **Trạng thái vẫn là chuỗi.** `"PAID"`, `"SHIPPING"`, `"COMPLETED"`, `"CANCELLED"` giờ xuất hiện trong `OrderService`,
   `ShopController` và trong SQL (`status <> 'CANCELLED'` ở 5 truy vấn). Gõ sai một chữ là luật sai mà không có lỗi biên
-  dịch.
+  dịch (Primitive Obsession).
 - **Lặp code:** logic chế độ FakePay (`ok` / `fail` / `random`) giờ có 2 bản trong `pay` và `refund`.
   `if (gateway.equals("quickpay"))` có 2 chỗ. Khối `try / catch` thông báo có 4 bản, 2 trong `checkout` và 2 trong
-  `cancelOrder`.
+  `cancelOrder` (Duplicated Code, Switch Statements).
 - **Test `quickPayOrderCannotBeCancelled` cho thấy vì sao phải lưu cổng vào đơn.** Đơn trả bằng QuickPay, đổi cổng sang
   FakePay rồi mới huỷ. Nếu hoàn tiền theo cổng đang chọn thì FakePay sẽ báo "hoàn thành công", trong khi khách không
   nhận được đồng nào.
@@ -301,8 +305,8 @@ Date:   Thu Dec 17 14:08:17 2026 +0700
 | Chỉ số                                                            | Bản thô                                             | Sau refactor |
 |-------------------------------------------------------------------|-----------------------------------------------------|--------------|
 | Số file                                                           | 10                                                  |              |
-| Số dòng                                                           | +302 -42                                            |              |
-| Số chỗ phải sửa trong code cũ                                     | 21                                                  |              |
+| Số dòng                                                           | +302 -42 (code cũ +158 -42)                         |              |
+| Số chỗ phải sửa                                                   | 22                                                  |              |
 | Số truy vấn phải tự nhớ lọc đơn huỷ                               | 5                                                   |              |
 | Luật trạng thái nằm ở mấy chỗ                                     | 3 hàm (`shipOrder`, `completeOrder`, `cancelOrder`) |              |
 | Thêm một việc vào `checkout` thì phải nhớ sửa `cancelOrder` không | Có, không có gì trong code nhắc                     |              |

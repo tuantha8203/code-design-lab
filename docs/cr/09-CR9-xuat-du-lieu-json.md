@@ -2,15 +2,15 @@
 
 - **Nhánh:** `naive-cr`
 - **Nhật ký tổng:** [nhat-ky-dau.md](../nhat-ky-dau.md)
-- **Plan liên quan:** Strategy, Template Method, Single Responsibility
+- **Plan liên quan:** Strategy, Template Method, S1 (Single Responsibility)
 
 ## Yêu cầu
 
 Bộ phận kế toán chuyển sang phần mềm mới, chỉ nhận **JSON**. `report export csv` không đủ, vì:
 
-1. CSV là bảng phẳng, không chứa được **dòng hàng** và **mã giảm giá** của từng đơn.
-2. CSV không có cột **trạng thái**. Từ CR7, đơn đã huỷ lẫn vào mà không phân biệt được.
-3. Tên khách có dấu phẩy hoặc dấu nháy thì CSV vỡ cột.
+- CSV là bảng phẳng, không chứa được **dòng hàng** và **mã giảm giá** của từng đơn.
+- CSV không có cột **trạng thái**. Từ CR7, đơn đã huỷ lẫn vào mà không phân biệt được.
+- Tên khách có dấu phẩy hoặc dấu nháy thì CSV vỡ cột.
 
 ### 1. Lệnh mới `report export json`
 
@@ -34,20 +34,9 @@ Mảng JSON trên **một dòng**, không có khoảng trắng thừa. Mỗi đ�
 - Không có đơn nào thì trả về `[]`. Đơn không dùng mã thì `"coupons":[]`.
 - **Xuất cả đơn đã huỷ.** Đây là lịch sử đầy đủ, khác với các báo cáo ở CR7. `status` cho biết đơn nào đã huỷ.
 
-Ví dụ:
-
-```
-[{"id":1,"date":"2026-12-17","customer":"alice","status":"PAID","subtotal":300000,"discount":30000,"shipping":0,"total":270000,"paymentGateway":"fakepay","coupons":["SALE10","SHIP"],"lines":[{"sku":"SKU1","quantity":2,"unitPrice":150000}]}]
-```
-
 ### 2. CSV thêm cột `status`
 
-Thêm vào **cuối** header:
-
-```
-order_id,date,customer,subtotal,discount,shipping,total,status
-1,2026-12-17,alice,300000,30000,0,270000,PAID
-```
+Thêm vào **cuối** header, để phần mềm đang đọc CSV theo vị trí cột không bị lệch.
 
 ### 3. Escape đúng cho từng định dạng
 
@@ -56,11 +45,31 @@ order_id,date,customer,subtotal,discount,shipping,total,status
 | JSON      | Trong chuỗi, `"` thành `\"`, `\` thành `\\`                                   |
 | CSV       | Ô có `,` hoặc `"` thì bọc trong `"..."`, và `"` bên trong nhân đôi thành `""` |
 
-Ví dụ khách `a"b`: JSON là `"customer":"a\"b"`, CSV là `"a""b"`. Khách `x,y`: CSV là `"x,y"`.
-
 ### 4. Ràng buộc
 
 Không thêm thư viện JSON. Dependency giữ nguyên: JDK, driver PostgreSQL, Flyway, JUnit.
+
+### Ví dụ
+
+`report export json`, một đơn của alice dùng SALE10 + SHIP:
+
+```
+[{"id":1,"date":"2026-12-17","customer":"alice","status":"PAID","subtotal":300000,"discount":30000,"shipping":0,"total":270000,"paymentGateway":"fakepay","coupons":["SALE10","SHIP"],"lines":[{"sku":"SKU1","quantity":2,"unitPrice":150000}]}]
+```
+
+`report export csv`, cùng đơn đó:
+
+```
+order_id,date,customer,subtotal,discount,shipping,total,status
+1,2026-12-17,alice,300000,30000,0,270000,PAID
+```
+
+Escape:
+
+| Tên khách | JSON                | CSV      |
+|-----------|---------------------|----------|
+| `a"b`     | `"customer":"a\"b"` | `"a""b"` |
+| `x,y`     | `"customer":"x,y"`  | `"x,y"`  |
 
 ### Test
 
@@ -133,12 +142,12 @@ Thêm nhánh `report export json`.
 
 ## Chỗ phải sửa
 
-| File                              | Việc                                              |
-|-----------------------------------|---------------------------------------------------|
-| `repository/OrderRepository.java` | Thêm `findAllLines`, `findAllCouponCodes`         |
-| `service/ReportService.java`      | Thêm `exportJson`, `json`, `csv`; sửa `exportCsv` |
-| `controller/ShopController.java`  | Nhánh `report export json`                        |
-| `MainE2ETest.java`                | Sửa test `exportCsv`; nested class CR9            |
+| File                              | Việc                                                      |
+|-----------------------------------|-----------------------------------------------------------|
+| `repository/OrderRepository.java` | Thêm `findAllLines`, `findAllCouponCodes`                 |
+| `service/ReportService.java`      | Import; thêm `exportJson`, `json`, `csv`; sửa `exportCsv` |
+| `controller/ShopController.java`  | Nhánh `report export json`                                |
+| `MainE2ETest.java`                | Sửa test `exportCsv`; nested class `Cr9Export` (7 test)   |
 
 ## Cái giá còn lại
 
@@ -157,8 +166,8 @@ Thêm nhánh `report export json`.
   cũ.
 - **Template Method:** khung "lấy đơn → duyệt → viết đầu / từng đơn / cuối" viết một lần. Mỗi định dạng chỉ viết các
   bước khác nhau.
-- **Single Responsibility:** tách `ExportService` khỏi `ReportService`. Luật "báo cáo bỏ đơn huỷ" và luật "xuất giữ đơn
-  huỷ" mỗi luật nằm một nơi.
+- **S1 (Single Responsibility):** tách `ExportService` khỏi `ReportService`. Luật "báo cáo bỏ đơn huỷ" và luật "xuất giữ
+  đơn huỷ" mỗi luật nằm một nơi.
 
 ## Kết quả trên bản thô
 
@@ -177,7 +186,9 @@ cũ vừa đổi kỳ vọng sang header có `status`.
 [INFO] Tests run: 105, Failures: 0, Errors: 0, Skipped: 0
 ```
 
-### `git --no-pager show --stat HEAD`
+### Thống kê commit
+
+Commit `e04fd43` (`cr9: export orders as JSON, add status and escaping to CSV`). Lệnh: `git --no-pager show --stat HEAD`
 
 ```
 commit e04fd433e8d570b5d6c8843ce16936522e15dbd8 (HEAD -> naive-cr)
@@ -195,20 +206,20 @@ Date:   Thu Dec 17 14:37:14 2026 +0700
 
 ### Số liệu
 
-| Chỉ số                              | Giá trị                                                                                                                                              |
-|-------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Số file                             | 4: 3 file code cũ sửa + 1 test. Không có file mới, không có migration.                                                                               |
-| Số dòng                             | +219 -14                                                                                                                                             |
-| Code cũ phải sửa                    | `ReportService` +95 -13, `OrderRepository` +32, `ShopController` +3 (tổng +130 -13)                                                                  |
-| Test                                | +89 -1 (7 test mới; 1 dòng của test `exportCsv` cũ phải sửa)                                                                                         |
-| Số chỗ phải sửa trong code cũ       | 7: `ReportService` 4 (`exportCsv`, thêm `exportJson`, `json`, `csv`), `OrderRepository` 2 (`findAllLines`, `findAllCouponCodes`), `ShopController` 1 |
-| Số câu truy vấn khi xuất JSON N đơn | 3 (không phụ thuộc N)                                                                                                                                |
-| Bug                                 | 0. Rủi ro "CSV không phân biệt đơn huỷ" của CR7 đã được xử lý.                                                                                       |
-| Rủi ro                              | Khung duyệt đơn 2 bản; JSON viết tay; escape chưa xử lý ký tự điều khiển                                                                             |
+| Chỉ số                              | Giá trị                                                                                                                                                      |
+|-------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Số file                             | 4: 3 file code cũ sửa + 1 test. Không có file mới, không có migration.                                                                                       |
+| Số dòng                             | +219 -14                                                                                                                                                     |
+| Code cũ phải sửa                    | `ReportService` +95 -13, `OrderRepository` +32, `ShopController` +3 (tổng +130 -13)                                                                          |
+| Test                                | +89 -1 (7 test mới; 1 dòng của test `exportCsv` cũ phải sửa)                                                                                                 |
+| Số chỗ phải sửa                     | 8: `ReportService` 5 (import, `exportCsv`, thêm `exportJson`, `json`, `csv`), `OrderRepository` 2 (`findAllLines`, `findAllCouponCodes`), `ShopController` 1 |
+| Số câu truy vấn khi xuất JSON N đơn | 3 (không phụ thuộc N)                                                                                                                                        |
+| Bug                                 | 0. Rủi ro "CSV không phân biệt đơn huỷ" của CR7 đã được xử lý.                                                                                               |
+| Rủi ro                              | Khung duyệt đơn 2 bản; JSON viết tay; escape chưa xử lý ký tự điều khiển                                                                                     |
 
 ### Ghi chú
 
-- **Ít chỗ sửa nhất kể từ CR4**, chỉ 7 chỗ và tất cả nằm ở tầng báo cáo. Lý do là xuất dữ liệu chỉ **đọc**, không đụng
+- **Ít chỗ sửa nhất kể từ CR5**, chỉ 8 chỗ và tất cả nằm ở tầng báo cáo. Lý do là xuất dữ liệu chỉ **đọc**, không đụng
   vào luồng `checkout` / `cancelOrder`.
 - **Đổi định dạng thì làm hỏng người đang dùng.** Thêm 1 cột vào cuối CSV, dù cẩn thận không chèn vào giữa, vẫn làm test
   cũ đỏ vì header đổi. Ngoài đời, mọi phần mềm đang đọc CSV này cũng phải kiểm tra lại.
@@ -227,8 +238,8 @@ Date:   Thu Dec 17 14:37:14 2026 +0700
 | Chỉ số                               | Bản thô                                                                                   | Sau refactor |
 |--------------------------------------|-------------------------------------------------------------------------------------------|--------------|
 | Số file                              | 4                                                                                         |              |
-| Số dòng                              | +219 -14                                                                                  |              |
-| Số chỗ phải sửa trong code cũ        | 7                                                                                         |              |
+| Số dòng                              | +219 -14 (code cũ +130 -13)                                                               |              |
+| Số chỗ phải sửa                      | 8                                                                                         |              |
 | Số câu truy vấn khi xuất JSON N đơn  | 3                                                                                         |              |
 | Khung duyệt đơn nằm ở mấy hàm        | 2 (`exportCsv`, `exportJson`)                                                             |              |
 | Thêm định dạng XML tốn bao nhiêu chỗ | 3 (hàm `exportXml` chép khung duyệt, hàm escape XML, nhánh lệnh); khung duyệt thành 3 bản |              |

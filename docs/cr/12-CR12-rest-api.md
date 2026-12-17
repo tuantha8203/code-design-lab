@@ -2,7 +2,7 @@
 
 - **Nhánh:** `naive-cr`
 - **Nhật ký tổng:** [nhat-ky-dau.md](../nhat-ky-dau.md)
-- **Plan liên quan:** Adapter (Ports & Adapters), Facade, Replace Primitive with Object
+- **Plan liên quan:** P3 (Adapter), Facade, Replace Primitive with Object
 
 ## Yêu cầu
 
@@ -50,25 +50,45 @@ Body lỗi luôn là `{"error":"<MÃ LỖI>"}`, mã lỗi giống dòng lệnh.
 
 Mọi lệnh dòng lệnh và output giữ nguyên. 131 test hiện có không sửa.
 
-### Test (`ApiE2ETest`, file mới)
+### Ví dụ
 
-| Test                                              | Kiểm tra                                                           |
-|---------------------------------------------------|--------------------------------------------------------------------|
-| `getProduct` / `getProductNotFound`               | `200` JSON sản phẩm / `404`                                        |
-| `responseIsJson`                                  | Header `Content-Type: application/json; charset=utf-8`             |
-| `addToCart`                                       | `200`, sau đó `cart show` ở dòng lệnh thấy hàng vừa thêm           |
-| `addToCartOutOfStock`                             | `422 OUT_OF_STOCK`                                                 |
-| `addToCartBadBody`                                | Thiếu `quantity` → `400 BAD_REQUEST`                               |
-| `getCartWithCoupons`                              | `?coupons=SALE10,SHIP` → giá đúng                                  |
-| `getCartEmpty`                                    | `422 CART_EMPTY`                                                   |
-| `checkout` / `checkoutWithCoupons`                | `201`, `orderId` và `total` đúng                                   |
-| `checkoutPaymentFailed`                           | `402`                                                              |
-| `checkoutBlocked` / `checkoutMaintenance`         | `403` / `503`                                                      |
-| `getOrder` / `getOrderNotFound` / `getOrderBadId` | `200` / `404` / `400`                                              |
-| `unknownPath` / `wrongMethod`                     | `404 NOT_FOUND` / `405`                                            |
-| `customerNameWithSpace`                           | Khách `Nguyen Van A` mua được, `GET /orders/1` trả đúng tên        |
-| `cliSeesApiChanges`                               | Thêm giỏ và checkout qua API → `order show 1` ở dòng lệnh thấy đơn |
-| `apiSeesCliChanges`                               | `cart add` ở dòng lệnh → `GET /carts/bob` thấy giỏ                 |
+```
+POST /carts/alice/items      {"sku":"SKU1","quantity":2}   →  200 {"customer":"alice","sku":"SKU1","quantity":2}
+GET  /carts/alice                                          →  200 {"subtotal":300000,"discount":0,"shipping":30000,"total":330000}
+POST /carts/alice/checkout   {}                            →  201 {"orderId":1,"total":330000}
+GET  /orders/1                                             →  200 {"id":1,"customer":"alice","status":"PAID","total":330000}
+GET  /orders/99                                            →  404 {"error":"ORDER_NOT_FOUND"}
+POST /carts/alice/items      {"sku":"SKU1"}                →  400 {"error":"BAD_REQUEST"}
+DELETE /products/SKU1                                      →  405 {"error":"METHOD_NOT_ALLOWED"}
+```
+
+### Test
+
+File test mới `ApiE2ETest`, gọi API bằng `java.net.http.HttpClient`, có lúc kiểm tra chéo bằng lệnh dòng lệnh.
+
+| Test                    | Kiểm tra                                                           |
+|-------------------------|--------------------------------------------------------------------|
+| `getProduct`            | `200` JSON sản phẩm                                                |
+| `responseIsJson`        | Header `Content-Type: application/json; charset=utf-8`             |
+| `getProductNotFound`    | `404 PRODUCT_NOT_FOUND`                                            |
+| `addToCart`             | `200`, sau đó `cart show` ở dòng lệnh thấy hàng vừa thêm           |
+| `addToCartOutOfStock`   | `422 OUT_OF_STOCK`                                                 |
+| `addToCartBadBody`      | Thiếu `quantity` → `400 BAD_REQUEST`                               |
+| `getCartWithCoupons`    | `?coupons=SALE10,SHIP` → giá đúng                                  |
+| `getCartEmpty`          | `422 CART_EMPTY`                                                   |
+| `checkout`              | `201`, `orderId` và `total` đúng                                   |
+| `checkoutWithCoupons`   | Body có `coupons` → `201`, `total` đã giảm                         |
+| `checkoutPaymentFailed` | `402 PAYMENT_FAILED`                                               |
+| `checkoutBlocked`       | `403 CUSTOMER_BLOCKED`                                             |
+| `checkoutMaintenance`   | `503 SHOP_CLOSED`                                                  |
+| `getOrder`              | `200` JSON đơn hàng                                                |
+| `getOrderNotFound`      | `404 ORDER_NOT_FOUND`                                              |
+| `getOrderBadId`         | `/orders/abc` → `400 BAD_REQUEST`                                  |
+| `unknownPath`           | `404 NOT_FOUND`                                                    |
+| `wrongMethod`           | `405 METHOD_NOT_ALLOWED`                                           |
+| `customerNameWithSpace` | Khách `Nguyen Van A` mua được, `GET /orders/1` trả đúng tên        |
+| `cliSeesApiChanges`     | Thêm giỏ và checkout qua API → `order show 1` ở dòng lệnh thấy đơn |
+| `apiSeesCliChanges`     | `cart add` ở dòng lệnh → `GET /carts/bob` thấy giỏ                 |
 
 ## Phân tích
 
@@ -159,13 +179,13 @@ Hàm `json()` private gọi `Json.quote`.
 
 ## Chỗ phải sửa
 
-| File                              | Việc                                                                |
-|-----------------------------------|---------------------------------------------------------------------|
-| `util/Json.java` (mới)            | Viết và đọc JSON                                                    |
-| `controller/ApiServer.java` (mới) | Định tuyến, gọi service, ánh xạ lỗi                                 |
-| `service/ReportService.java`      | `json()` gọi `Json.quote`                                           |
-| `Main.java`                       | Khoá chung; tạo `ApiServer`; `startApi`, `stopApi`; `main()` mở API |
-| `ApiE2ETest.java` (mới)           | Test API                                                            |
+| File                              | Việc                                                                        |
+|-----------------------------------|-----------------------------------------------------------------------------|
+| `util/Json.java` (mới)            | Viết và đọc JSON                                                            |
+| `controller/ApiServer.java` (mới) | Định tuyến, gọi service, ánh xạ lỗi                                         |
+| `service/ReportService.java`      | Import; `json()` gọi `Json.quote`                                           |
+| `Main.java`                       | Import; khoá chung; tạo `ApiServer`; `startApi`, `stopApi`; `main()` mở API |
+| `ApiE2ETest.java` (test, mới)     | 21 test API                                                                 |
 
 `ShopController` và các service khác **không sửa**.
 
@@ -185,8 +205,8 @@ Hàm `json()` private gọi `Json.quote`.
 
 ## Hướng lâu dài
 
-- **Ports & Adapters (Hexagonal):** lõi nghiệp vụ có một bộ hàm rõ ràng (port). Dòng lệnh, API, bot chat là các adapter
-  mỏng, chỉ dịch vào và ra.
+- **P3 (Adapter), theo kiểu Ports & Adapters (Hexagonal):** lõi nghiệp vụ có một bộ hàm rõ ràng (port). Dòng lệnh, API,
+  bot chat là các adapter mỏng, chỉ dịch vào và ra.
 - **Facade / application service:** `showCart` trả `CartSummary` (record có tên field) thay vì `long[]`. `checkout` trả
   kết quả có kiểu. Phần "keo" của các adapter còn rất mỏng.
 - **Replace Primitive with Object:** lỗi là `ShopException` mang `ErrorCode` (enum). Mỗi mã biết loại của nó (không tìm
@@ -195,8 +215,6 @@ Hàm `json()` private gọi `Json.quote`.
 ## Kết quả trên bản thô
 
 ### Trước khi sửa code (chỉ có test)
-
-Lần này "đỏ" là **lỗi biên dịch**, không phải test thất bại: `ApiE2ETest` gọi 2 hàm chưa tồn tại.
 
 ```
 [ERROR] COMPILATION ERROR :
@@ -210,6 +228,8 @@ Lần này "đỏ" là **lỗi biên dịch**, không phải test thất bại: 
 [INFO] BUILD FAILURE
 ```
 
+Lần này "đỏ" là **lỗi biên dịch**, không phải test thất bại: `ApiE2ETest` gọi 2 hàm của `Main` chưa tồn tại.
+
 ### Sau khi sửa code
 
 ```
@@ -218,7 +238,7 @@ Lần này "đỏ" là **lỗi biên dịch**, không phải test thất bại: 
 
 131 test cũ cộng 21 test API. Không test cũ nào phải sửa.
 
-### Thử bằng tay khi chương trình đang chạy
+Thử bằng tay khi chương trình đang chạy:
 
 ```
 $ curl -i http://127.0.0.1:8080/products/SKU1
@@ -231,7 +251,10 @@ Content-length: 29
 
 Database thật chưa có `SKU1`, nên `404` là đúng. API chạy song song với vòng dòng lệnh.
 
-### `git --no-pager show --stat=200 --numstat HEAD`
+### Thống kê commit
+
+Commit `878c592` (`cr12: REST API with JDK HttpServer alongside the command line`). Lệnh:
+`git --no-pager show --stat=200 --numstat HEAD`
 
 ```
 commit 878c59244b2e5de0444da69bd08b997b1b42ad08 (HEAD -> naive-cr)
@@ -255,24 +278,24 @@ Date:   Thu Dec 17 22:22:38 2026 +0700
 
 ### Số liệu
 
-| Chỉ số                                           | Giá trị                                                                                                                                                                                    |
-|--------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Số file                                          | 5: 2 file code cũ sửa + 2 file code mới + 1 test mới                                                                                                                                       |
-| Số dòng                                          | +576 -7                                                                                                                                                                                    |
-| Code cũ phải sửa                                 | `Main` +41 -2, `ReportService` +3 -5 (tổng +44 -7)                                                                                                                                         |
-| Code mới                                         | `ApiServer` +231, `Json` +90 (tổng +321)                                                                                                                                                   |
-| Test                                             | `ApiE2ETest` +211 (21 test). Không test cũ nào phải sửa.                                                                                                                                   |
-| Số chỗ phải sửa trong code cũ                    | 7: `Main` 6 (field `apiServer` / `lock` / `httpServer`, tạo `ApiServer`, khoá trong `handle`, `startApi`, `stopApi`, `main()` mở / tắt API), `ReportService` 1 (`json()` gọi `Json.quote`) |
-| Số chỗ sửa trong `ShopController` và các service | 0                                                                                                                                                                                          |
-| Số nơi biết ý nghĩa các vị trí của `long[]`      | 3: `CartService` (tạo ra), `ShopController`, `ApiServer`                                                                                                                                   |
-| Bug                                              | 0                                                                                                                                                                                          |
-| Rủi ro                                           | Phần "keo" có 2 bản; lỗi là chuỗi; đọc JSON bằng regex; khoá chung làm mọi lệnh tuần tự                                                                                                    |
+| Chỉ số                                           | Giá trị                                                                                                                                                                                                                                       |
+|--------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Số file                                          | 5: 2 file code cũ sửa + 2 file code mới + 1 test mới                                                                                                                                                                                          |
+| Số dòng                                          | +576 -7                                                                                                                                                                                                                                       |
+| Code cũ phải sửa                                 | `Main` +41 -2, `ReportService` +3 -5 (tổng +44 -7)                                                                                                                                                                                            |
+| File mới                                         | `ApiServer` +231, `Json` +90 (tổng +321)                                                                                                                                                                                                      |
+| Test                                             | `ApiE2ETest` +211 (21 test). Không test cũ nào phải sửa.                                                                                                                                                                                      |
+| Số chỗ phải sửa                                  | 11: `Main` 7 (import, field `apiServer` / `lock` / `httpServer`, tạo `ApiServer`, khoá trong `handle`, `startApi`, `stopApi`, `main()` mở / tắt API), `ReportService` 2 (import, `json()` gọi `Json.quote`), 2 file mới (`Json`, `ApiServer`) |
+| Số chỗ sửa trong `ShopController` và các service | 0                                                                                                                                                                                                                                             |
+| Số nơi biết ý nghĩa các vị trí của `long[]`      | 3: `CartService` (tạo ra), `ShopController`, `ApiServer`                                                                                                                                                                                      |
+| Bug                                              | 0                                                                                                                                                                                                                                             |
+| Rủi ro                                           | Phần "keo" có 2 bản; lỗi là chuỗi; đọc JSON bằng regex; khoá chung làm mọi lệnh tuần tự                                                                                                                                                       |
 
 ### Ghi chú
 
-- **CR lớn nhất về số dòng (+576), nhưng code cũ chỉ sửa +44 -7.** `ShopController` và mọi service **không đổi một
-  dòng**. API được gắn thêm "bên cạnh", không chen vào giữa. Cái giá không nằm ở chỗ phải sửa, mà nằm ở **phần lặp
-  lại**.
+- **CR lớn nhất về số dòng trong 13 CR (+576), nhưng code cũ chỉ sửa +44 -7.** `ShopController` và mọi service **không
+  đổi một dòng**. API được gắn thêm "bên cạnh", không chen vào giữa. Cái giá không nằm ở chỗ phải sửa, mà nằm ở **phần
+  lặp lại**.
 - **`ApiServer` (231 dòng) làm lại phần "keo" của `ShopController` cho 5 endpoint:** đọc tham số, gom mã giảm giá thành
   `String[]`, đặt tên cho `long[]` của `showCart`, `try / catch` rồi đổi lỗi thành output. `ApiServer` cũng là một chuỗi
   `if` dài theo đường dẫn, giống `ShopController` (Duplicated Code, Switch Statements, Large Class).
@@ -291,7 +314,7 @@ Date:   Thu Dec 17 22:22:38 2026 +0700
 |---------------------------------------------|----------------------------------------------------------------------------------------------------|--------------|
 | Số file                                     | 5                                                                                                  |              |
 | Số dòng                                     | +576 -7 (code cũ +44 -7)                                                                           |              |
-| Số chỗ phải sửa trong code cũ               | 7                                                                                                  |              |
+| Số chỗ phải sửa                             | 11                                                                                                 |              |
 | Số nơi biết ý nghĩa các vị trí của `long[]` | 3                                                                                                  |              |
 | Ánh xạ lỗi nằm ở đâu, dựa vào gì            | 2 nơi: `ShopController` in `ERROR <mã>`; `ApiServer.statusFor` đoán theo tên chuỗi và theo `cause` |              |
 | Thêm giao diện thứ ba phải lặp những gì     | Đọc tham số, gom mã, đặt tên `long[]`, ánh xạ lỗi, định dạng output, khoá chung                    |              |

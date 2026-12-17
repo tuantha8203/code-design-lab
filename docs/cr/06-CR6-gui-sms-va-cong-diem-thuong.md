@@ -6,12 +6,10 @@
 
 ## Yêu cầu
 
-Sau khi checkout thành công, cửa hàng muốn:
+Sau khi checkout thành công, cửa hàng muốn gửi thêm **SMS** xác nhận đơn (ngoài email đang có), và cộng **điểm thưởng**
+cho khách: cứ 10.000đ của `total` thì được 1 điểm.
 
-1. Gửi thêm **SMS** xác nhận đơn, ngoài email đang có.
-2. Cộng **điểm thưởng** cho khách: cứ 10.000đ của `total` thì được 1 điểm.
-
-### Luật
+### 1. Luật
 
 | # | Luật                                                                                                                         |
 |---|------------------------------------------------------------------------------------------------------------------------------|
@@ -20,24 +18,30 @@ Sau khi checkout thành công, cửa hàng muốn:
 | 3 | Điểm cộng dồn qua các đơn.                                                                                                   |
 | 4 | Khách chưa từng mua thì có 0 điểm (không báo lỗi).                                                                           |
 | 5 | Gửi email hoặc SMS lỗi **không được làm hỏng đơn**: đơn vẫn `PAID`, vẫn cộng điểm, `checkout` vẫn trả `OK`. Lỗi chỉ ghi log. |
-| 6 | Lệnh mới: `sms set ok\|fail` (giả lập cổng SMS) và `points show <customer>`.                                                 |
+
+### 2. Lệnh mới
+
+| Lệnh                  | Kết quả                 | Nghĩa                                      |
+|-----------------------|-------------------------|--------------------------------------------|
+| `sms set ok\|fail`    | `OK sms <chế độ>`       | Giả lập cổng SMS chạy bình thường / bị lỗi |
+| `points show <khách>` | `points <khách> <điểm>` | Xem điểm thưởng của khách                  |
 
 ### Ví dụ
 
-| Tình huống                                 | `total` | Điểm cộng | Tổng điểm           |
-|--------------------------------------------|---------|-----------|---------------------|
-| alice mua 2 × SKU1 (150.000) + ship 30.000 | 330.000 | 33        | 33                  |
-| alice mua thêm 1 × SKU1 + ship 30.000      | 180.000 | 18        | 51                  |
-| bob chưa mua lần nào                       | —       | —         | 0                   |
-| SMS lỗi, bob mua 1 × SKU1                  | 180.000 | 18        | 18 (đơn vẫn `PAID`) |
-| Thanh toán lỗi, carol mua 1 × SKU1         | —       | 0         | 0                   |
+| Tình huống                                   | `total` | Điểm cộng | Tổng điểm           |
+|----------------------------------------------|---------|-----------|---------------------|
+| alice mua 2 × SKU1 (150.000đ) + ship 30.000đ | 330.000 | 33        | 33                  |
+| alice mua thêm 1 × SKU1 + ship 30.000đ       | 180.000 | 18        | 51                  |
+| bob chưa mua lần nào                         | —       | —         | 0                   |
+| SMS lỗi, bob mua 1 × SKU1                    | 180.000 | 18        | 18 (đơn vẫn `PAID`) |
+| Thanh toán lỗi, carol mua 1 × SKU1           | —       | 0         | 0                   |
 
 ### Test
 
 | Test                          | Kiểm tra                                                       |
 |-------------------------------|----------------------------------------------------------------|
-| `pointsAfterCheckout`         | Checkout 330.000 → `points alice 33`                           |
-| `pointsAccumulate`            | Hai đơn 330.000 + 180.000 → `points alice 51`                  |
+| `pointsAfterCheckout`         | Checkout 330.000đ → `points alice 33`                          |
+| `pointsAccumulate`            | Hai đơn 330.000đ + 180.000đ → `points alice 51`                |
 | `pointsUnknownCustomer`       | Khách chưa mua → `points bob 0`                                |
 | `smsFailDoesNotBreakCheckout` | `sms set fail` → checkout vẫn `OK`, đơn `PAID`, vẫn có 18 điểm |
 | `paymentFailGivesNoPoints`    | `payment set fail` → `ERROR PAYMENT_FAILED`, 0 điểm            |
@@ -70,15 +74,32 @@ bảng mới.
 
 ## Giải pháp đề xuất
 
-- Thêm bảng `customers(name, points)` (migration `V7`), model `Customer`, `CustomerRepository` với `addPoints` dùng
-  `INSERT ... ON CONFLICT DO UPDATE` để cộng dồn (khách chưa có dòng thì tự tạo).
-- Thêm `CustomerService.getPoints` (không có dòng → 0).
-- Thêm `SmsService` có chế độ `ok` / `fail` để giả lập cổng SMS lỗi.
-- Thứ tự cuối `checkout`: **lưu đơn → cộng điểm → email → SMS**.
-    - Cộng điểm **không** bọc `try / catch`, vì đây là dữ liệu, lỗi phải lộ ra.
-    - Email và SMS **mỗi cái một** `try / catch` riêng, để email lỗi không chặn SMS và ngược lại. Lỗi ghi ra
-      `System.err` với tiền tố `[LOG]`.
-- Thêm 2 lệnh `sms set` và `points show` vào `ShopController`, nối dây trong `Main`.
+### Migration `V7`, `Customer`
+
+Bảng `customers(name, points)` và model `Customer`.
+
+### `CustomerRepository`, `CustomerService`
+
+- `CustomerRepository.findByName`.
+- `CustomerRepository.addPoints` dùng `INSERT ... ON CONFLICT DO UPDATE` để cộng dồn. Khách chưa có dòng thì tự tạo.
+- `CustomerService.getPoints`: không có dòng thì trả 0.
+
+### `SmsService`
+
+Gửi SMS, có chế độ `ok` / `fail` để giả lập cổng SMS lỗi.
+
+### `OrderService.checkout`
+
+Thứ tự cuối `checkout`: **lưu đơn → cộng điểm → email → SMS**.
+
+- Cộng điểm **không** bọc `try / catch`, vì đây là dữ liệu, lỗi phải lộ ra.
+- Email và SMS **mỗi cái một** `try / catch` riêng, để email lỗi không chặn SMS và ngược lại. Lỗi ghi ra `System.err`
+  với tiền tố `[LOG]`.
+
+### `ShopController`, `Main`
+
+- `ShopController`: thêm 2 lệnh `sms set` và `points show`.
+- `Main`: tạo `CustomerRepository`, `SmsService`, `CustomerService`, truyền vào `OrderService` và `ShopController`.
 
 ## Chỗ phải sửa
 
@@ -96,8 +117,8 @@ bảng mới.
 
 ## Cái giá còn lại
 
-- **Đơn và điểm không cùng transaction.** Nếu `addPoints` lỗi DB thì đơn đã `PAID` nhưng `checkout` ném lỗi, quay lại
-  đúng rủi ro "người dùng tưởng hỏng, đặt lại".
+- **Đơn và điểm không cùng transaction.** Nếu `addPoints` lỗi database thì đơn đã `PAID` nhưng `checkout` ném lỗi, quay
+  lại đúng rủi ro "người dùng tưởng hỏng, đặt lại".
 - **Email / SMS lỗi là mất luôn.** Chỉ có một dòng log, không gửi lại.
 - **`checkout` dài thêm.** Sau thanh toán giờ có 4 việc phụ (xoá giỏ, cộng điểm, email, SMS), mỗi việc là một lý do để
   sửa `checkout`.
@@ -108,10 +129,10 @@ bảng mới.
 
 ## Hướng lâu dài
 
-- **P11 Observer:** `checkout` chỉ phát sự kiện "đơn đã thanh toán". Email, SMS, điểm thưởng là các listener. Thêm kênh
-  mới = thêm một listener, không chạm `checkout`.
-- **S1 Single Responsibility:** tách phần "việc sau thanh toán" ra khỏi `checkout`.
-- **Transaction:** đơn, kho, điểm nằm chung một transaction (để dành cho db-lab).
+- **P11 (Observer):** `checkout` chỉ phát sự kiện "đơn đã thanh toán". Email, SMS, điểm thưởng là các listener. Thêm
+  kênh mới là thêm một listener, không chạm `checkout`.
+- **S1 (Single Responsibility):** tách phần "việc sau thanh toán" ra khỏi `checkout`.
+- **Transaction (db-lab):** đơn, kho, điểm nằm chung một transaction.
 - **Outbox:** ghi thông báo cần gửi vào bảng, gửi và gửi lại sau, không mất khi cổng SMS chết.
 
 ## Kết quả trên bản thô
@@ -133,7 +154,9 @@ Cả 5 test CR6 đều đỏ, vì `points show` và `sms set` chưa tồn tại 
 Trong log có dòng `[LOG] gửi SMS thất bại cho đơn #1: SMS_GATEWAY_DOWN` ở test `smsFailDoesNotBreakCheckout`: lỗi bị
 bắt, đơn vẫn thành công.
 
-### `git --no-pager show --stat HEAD`
+### Thống kê commit
+
+Commit `b8919d8` (`cr6: send SMS and add loyalty points after checkout`). Lệnh: `git --no-pager show --stat HEAD`
 
 ```
 commit b8919d839d477d75283276c3b52a604633ef2ef4 (HEAD -> naive-cr)
@@ -156,36 +179,37 @@ Date:   Thu Dec 17 13:48:14 2026 +0700
 
 ### Số liệu
 
-| Chỉ số                        | Giá trị                                                                                                                                                                                                          |
-|-------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Số file                       | 9: 3 file code cũ sửa + 4 file code mới + 1 migration + 1 test                                                                                                                                                   |
-| Số dòng                       | +203 -9                                                                                                                                                                                                          |
-| Code cũ phải sửa              | `OrderService` +20 -6, `ShopController` +14 -1, `Main` +5 -2 (tổng +39 -9)                                                                                                                                       |
-| Code mới                      | `Customer` 30, `CustomerRepository` 44, `CustomerService` 21, `SmsService` 22 (tổng +117)                                                                                                                        |
-| Migration                     | +4                                                                                                                                                                                                               |
-| Test                          | +43                                                                                                                                                                                                              |
-| Số chỗ phải sửa trong code cũ | 11: `OrderService` 4 (import, field, constructor, cuối `checkout`), `ShopController` 4 (import, field, constructor, 2 nhánh lệnh), `Main` 3 (tạo object, truyền vào `OrderService`, truyền vào `ShopController`) |
-| Bug                           | 0                                                                                                                                                                                                                |
-| Rủi ro                        | Đơn và điểm không cùng transaction; email / SMS lỗi là mất                                                                                                                                                       |
+| Chỉ số           | Giá trị                                                                                                                                                                                                                                                                                                |
+|------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Số file          | 9: 3 file code cũ sửa + 4 file code mới + 1 migration + 1 test                                                                                                                                                                                                                                         |
+| Số dòng          | +203 -9                                                                                                                                                                                                                                                                                                |
+| Code cũ phải sửa | `OrderService` +20 -6, `ShopController` +14 -1, `Main` +5 -2 (tổng +39 -9)                                                                                                                                                                                                                             |
+| File mới         | `Customer` +30, `CustomerRepository` +44, `CustomerService` +21, `SmsService` +22, `V7` +4 (tổng +121)                                                                                                                                                                                                 |
+| Test             | +43 (5 test mới)                                                                                                                                                                                                                                                                                       |
+| Số chỗ phải sửa  | 16: `OrderService` 4 (import, field, constructor, cuối `checkout`), `ShopController` 4 (import, field, constructor, 2 nhánh lệnh), `Main` 3 (tạo object, truyền vào `OrderService`, truyền vào `ShopController`), 5 file mới (`V7`, `Customer`, `CustomerRepository`, `CustomerService`, `SmsService`) |
+| Bug              | 0                                                                                                                                                                                                                                                                                                      |
+| Rủi ro           | Đơn và điểm không cùng transaction; email / SMS lỗi là mất                                                                                                                                                                                                                                             |
 
 ### Ghi chú
 
-- Phần lớn dòng mới nằm ở **file mới** (+117). Code cũ chỉ +39 -9, nhưng rải ra 3 file và 11 chỗ. Đây vẫn là Shotgun
-  Surgery, chỉ nhẹ hơn CR3.
-- `OrderService` giờ thay đổi vì **4 lý do khác nhau**: luật mã giảm giá (CR1–CR3), cổng thanh toán (CR5 qua
-  `PaymentService`), thông báo (CR6), điểm thưởng (CR6). Đây là Divergent Change.
-- Hai khối `try / catch` cho email và SMS giống hệt nhau. Thêm kênh thứ tư sẽ là bản sao thứ ba.
-- Thứ tự "lưu đơn → cộng điểm → thông báo" do lập trình viên nhớ và tự viết trong `checkout`. Không có gì trong code ép
-  thứ tự đó.
-- `EmailService` không có chế độ `fail`, nên khối `try / catch` của email chưa được test nào chạy tới nhánh lỗi.
+- **Phần lớn dòng mới nằm ở file mới** (+121). Code cũ chỉ +39 -9, nhưng rải ra 3 file và 11 chỗ, cộng 5 file mới, tổng
+  16 chỗ. Vẫn là Shotgun Surgery, chỉ nhẹ hơn CR3 (Shotgun Surgery).
+- **`OrderService` giờ thay đổi vì 4 lý do khác nhau:** luật mã giảm giá (CR1–CR3), cổng thanh toán (CR5 qua
+  `PaymentService`), thông báo (CR6), điểm thưởng (CR6) (Divergent Change).
+- **`checkout` dài thêm 4 việc sau thanh toán.** Thứ tự "lưu đơn → cộng điểm → thông báo" do lập trình viên nhớ và tự
+  viết trong `checkout`. Không có gì trong code ép thứ tự đó (Long Method).
+- **Constructor `OrderService` và `ShopController` đều lên 8 tham số.** Mỗi kênh hoặc dữ liệu mới là thêm một tham số và
+  sửa `Main` (Long Parameter List).
+- **Hai khối `try / catch` cho email và SMS giống hệt nhau.** Thêm kênh thứ tư sẽ là bản sao thứ ba (Duplicated Code).
+- **`EmailService` không có chế độ `fail`**, nên khối `try / catch` của email chưa được test nào chạy tới nhánh lỗi.
 
 ## Sau refactor
 
-| Chỉ số                             | Bản thô                                   | Sau refactor |
-|------------------------------------|-------------------------------------------|--------------|
-| Số file                            | 9                                         |              |
-| Số dòng                            | +203 -9                                   |              |
-| Số chỗ phải sửa trong code cũ      | 11                                        |              |
-| Có phải sửa `checkout` không       | Có                                        |              |
-| Thêm kênh thứ tư tốn bao nhiêu chỗ | 1 class mới + 3 file sửa (~7 chỗ)         |              |
-| Bug / rủi ro                       | 0 bug; đơn và điểm không cùng transaction |              |
+| Chỉ số                             | Bản thô                                                                                                                                                                         | Sau refactor |
+|------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------|
+| Số file                            | 9                                                                                                                                                                               |              |
+| Số dòng                            | +203 -9 (code cũ +39 -9)                                                                                                                                                        |              |
+| Số chỗ phải sửa                    | 16                                                                                                                                                                              |              |
+| Có phải sửa `checkout` không       | Có                                                                                                                                                                              |              |
+| Thêm kênh thứ tư tốn bao nhiêu chỗ | 6: 1 file mới, `OrderService` 3 (field, constructor, khối `try / catch`), `Main` 2 (tạo object, truyền vào `OrderService`); thêm 4 chỗ nếu cần lệnh cấu hình ở `ShopController` |              |
+| Bug / rủi ro                       | 0 bug; đơn và điểm không cùng transaction                                                                                                                                       |              |

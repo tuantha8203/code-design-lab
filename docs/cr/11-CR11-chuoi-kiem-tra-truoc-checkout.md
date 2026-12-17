@@ -2,7 +2,7 @@
 
 - **Nhánh:** `naive-cr`
 - **Nhật ký tổng:** [nhat-ky-dau.md](../nhat-ky-dau.md)
-- **Plan liên quan:** Chain of Responsibility, Open/Closed, Introduce Parameter Object
+- **Plan liên quan:** Chain of Responsibility, S2 (Open/Closed), Introduce Parameter Object
 
 ## Yêu cầu
 
@@ -40,17 +40,17 @@ vào đúng vị trí giữa các kiểm tra `checkout` đang có.
 
 ### Ví dụ
 
-| Tình huống                                                                      | `checkout alice`                                 |
-|---------------------------------------------------------------------------------|--------------------------------------------------|
-| `shop maintenance on`                                                           | `ERROR SHOP_CLOSED` (`cart show alice` vẫn chạy) |
-| `customer block alice`                                                          | `ERROR CUSTOMER_BLOCKED`                         |
-| `customer block alice` rồi `customer unblock alice`                             | `OK order 1 ...`                                 |
-| `product limit SKU1 2`, giỏ có 3 × SKU1                                         | `ERROR QUANTITY_LIMIT_EXCEEDED`                  |
-| Sản phẩm `TV` giá 1.000.000, alice mua 4 cái (total 4.030.000), chưa có đơn nào | `ERROR FIRST_ORDER_LIMIT`                        |
-| alice đã có 1 đơn `PAID`, rồi mua 4 × `TV`                                      | `OK order 2 total=4030000`                       |
-| Đơn đầu của alice đã huỷ, rồi mua 4 × `TV`                                      | `ERROR FIRST_ORDER_LIMIT`                        |
-| Bảo trì **và** giỏ rỗng                                                         | `ERROR SHOP_CLOSED`                              |
-| Bị khoá **và** giỏ rỗng                                                         | `ERROR CART_EMPTY`                               |
+| Tình huống                                                                        | `checkout alice`                                 |
+|-----------------------------------------------------------------------------------|--------------------------------------------------|
+| `shop maintenance on`                                                             | `ERROR SHOP_CLOSED` (`cart show alice` vẫn chạy) |
+| `customer block alice`                                                            | `ERROR CUSTOMER_BLOCKED`                         |
+| `customer block alice` rồi `customer unblock alice`                               | `OK order 1 ...`                                 |
+| `product limit SKU1 2`, giỏ có 3 × SKU1                                           | `ERROR QUANTITY_LIMIT_EXCEEDED`                  |
+| Sản phẩm `TV` giá 1.000.000đ, alice mua 4 cái (total 4.030.000đ), chưa có đơn nào | `ERROR FIRST_ORDER_LIMIT`                        |
+| alice đã có 1 đơn `PAID`, rồi mua 4 × `TV`                                        | `OK order 2 total=4030000`                       |
+| Đơn đầu của alice đã huỷ, rồi mua 4 × `TV`                                        | `ERROR FIRST_ORDER_LIMIT`                        |
+| Bảo trì **và** giỏ rỗng                                                           | `ERROR SHOP_CLOSED`                              |
+| Bị khoá **và** giỏ rỗng                                                           | `ERROR CART_EMPTY`                               |
 
 ### Test
 
@@ -180,7 +180,7 @@ Nhánh `shop maintenance`, `customer block`, `customer unblock`, `product limit`
 | `repository/OrderRepository.java`              | `countActiveByCustomer`                                       |
 | `service/OrderService.java`                    | Cờ bảo trì; 4 hàm kiểm tra; gọi trong `checkout`              |
 | `controller/ShopController.java`               | 4 nhánh lệnh                                                  |
-| `MainE2ETest.java`                             | Nested class CR11                                             |
+| `MainE2ETest.java`                             | Nested class `Cr11CheckoutRules` (16 test)                    |
 
 ## Cái giá còn lại
 
@@ -203,7 +203,7 @@ Nhánh `shop maintenance`, `customer block`, `customer unblock`, `product limit`
   dựng ở một chỗ. `checkout` chỉ duyệt danh sách.
 - **Introduce Parameter Object:** `CheckoutContext` chứa khách, giỏ, giá đã tính. Mọi luật nhận cùng một kiểu, nên duyệt
   được bằng vòng lặp.
-- **Open/Closed:** thêm luật là thêm một class và một dòng trong danh sách, không sửa `checkout`.
+- **S2 (Open/Closed):** thêm luật là thêm một class và một dòng trong danh sách, không sửa `checkout`.
 
 ## Kết quả trên bản thô
 
@@ -230,7 +230,10 @@ Chúng là lưới an toàn:
 [INFO] Tests run: 131, Failures: 0, Errors: 0, Skipped: 0
 ```
 
-### `git --no-pager show --stat HEAD`
+### Thống kê commit
+
+Commit `a29b9a5` (`cr11: pre-checkout rules for maintenance, blocked customers, quantity and first-order limits`). Lệnh:
+`git --no-pager show --stat HEAD`
 
 ```
 commit a29b9a5de1f48ff866bffb9fc3d658a0532639ce (HEAD -> naive-cr)
@@ -248,11 +251,11 @@ Date:   Thu Dec 17 22:11:45 2026 +0700
  src/main/java/io/github/tuantha8203/service/OrderService.java          |  49 +++++++++++++++++++++++++++++++
  src/main/java/io/github/tuantha8203/service/ProductService.java        |   8 ++++++
  src/main/resources/db/migration/V10__add_blocked_and_product_limit.sql |   5 ++++
- src/test/java/io/github/tuantha8203/MainE2ETest.java                   | 222 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++---------------------------------------
+ src/test/java/io/github/tuantha8203/MainE2ETest.java                   | 222 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++---------------------------------------
  10 files changed, 323 insertions(+), 62 deletions(-)
 ```
 
-Thanh `+++---` trong `--stat` bị thu nhỏ theo độ rộng terminal. Số chính xác từng file lấy từ
+Thanh `+++---` ở trên bị thu nhỏ theo độ rộng terminal. Số chính xác từng file lấy từ
 `git --no-pager show --numstat HEAD`:
 
 ```
@@ -270,17 +273,17 @@ Thanh `+++---` trong `--stat` bị thu nhỏ theo độ rộng terminal. Số ch
 
 ### Số liệu
 
-| Chỉ số                        | Giá trị                                                                                                                                                                                                                                                                                                             |
-|-------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Số file                       | 10: 8 file code cũ sửa + 1 migration + 1 test                                                                                                                                                                                                                                                                       |
-| Số dòng                       | +323 -62                                                                                                                                                                                                                                                                                                            |
-| Code cũ phải sửa              | `OrderService` +49, `CustomerRepository` +28, `ShopController` +23, `ProductRepository` +16 -1, `OrderRepository` +14, `CustomerService` +10, `Product` +9, `ProductService` +8 (tổng +157 -1)                                                                                                                      |
-| Migration                     | +5                                                                                                                                                                                                                                                                                                                  |
-| Test                          | +161 -61 (16 test mới). 61 dòng xoá là các lời gọi `String.join(...)` nhiều dòng trong test CR8 được định dạng lại; nội dung test không đổi.                                                                                                                                                                        |
-| Số chỗ phải sửa trong code cũ | 23: `OrderService` 9 (hằng số + cờ bảo trì, `setMaintenance`, 3 chỗ gọi trong `checkout`, 4 hàm kiểm tra), `ShopController` 4, `ProductRepository` 2 (`findBySku`, `updateMaxPerOrder`), `Product` 2 (field, getter / setter), `CustomerRepository` 2, `CustomerService` 2, `ProductService` 1, `OrderRepository` 1 |
-| Số dòng của `checkout`        | 142 → 151                                                                                                                                                                                                                                                                                                           |
-| Bug                           | 0                                                                                                                                                                                                                                                                                                                   |
-| Rủi ro                        | Thứ tự luật cứng trong `checkout`; cờ bảo trì nằm trong `OrderService`; truy vấn thứ sáu tự nhớ lọc đơn huỷ                                                                                                                                                                                                         |
+| Chỉ số                 | Giá trị                                                                                                                                                                                                                                                                                                                                 |
+|------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Số file                | 10: 8 file code cũ sửa + 1 migration + 1 test                                                                                                                                                                                                                                                                                           |
+| Số dòng                | +323 -62                                                                                                                                                                                                                                                                                                                                |
+| Code cũ phải sửa       | `OrderService` +49, `CustomerRepository` +28, `ShopController` +23, `ProductRepository` +16 -1, `OrderRepository` +14, `CustomerService` +10, `Product` +9, `ProductService` +8 (tổng +157 -1)                                                                                                                                          |
+| File mới               | `V10` +5                                                                                                                                                                                                                                                                                                                                |
+| Test                   | +161 -61 (16 test mới). 61 dòng xoá là các lời gọi `String.join(...)` nhiều dòng trong test CR8 được định dạng lại; nội dung test không đổi.                                                                                                                                                                                            |
+| Số chỗ phải sửa        | 24: `OrderService` 9 (hằng số + cờ bảo trì, `setMaintenance`, 3 chỗ gọi trong `checkout`, 4 hàm kiểm tra), `ShopController` 4, `ProductRepository` 2 (`findBySku`, `updateMaxPerOrder`), `Product` 2 (field, getter / setter), `CustomerRepository` 2, `CustomerService` 2, `ProductService` 1, `OrderRepository` 1, 1 file mới (`V10`) |
+| Số dòng của `checkout` | 142 → 151                                                                                                                                                                                                                                                                                                                               |
+| Bug                    | 0                                                                                                                                                                                                                                                                                                                                       |
+| Rủi ro                 | Thứ tự luật cứng trong `checkout`; cờ bảo trì nằm trong `OrderService`; truy vấn thứ sáu tự nhớ lọc đơn huỷ                                                                                                                                                                                                                             |
 
 ### Ghi chú
 
@@ -306,7 +309,7 @@ Thanh `+++---` trong `--stat` bị thu nhỏ theo độ rộng terminal. Số ch
 |-------------------------------------|-------------------------------------------------------------------------------------|--------------|
 | Số file                             | 10                                                                                  |              |
 | Số dòng                             | +323 -62 (code cũ +157 -1)                                                          |              |
-| Số chỗ phải sửa trong code cũ       | 23                                                                                  |              |
+| Số chỗ phải sửa                     | 24                                                                                  |              |
 | Số dòng của `checkout`              | 142 → 151                                                                           |              |
 | Thứ tự các luật nằm ở đâu           | Cứng trong thân `checkout`, 3 vị trí gọi xen với kiểm tra cũ                        |              |
 | Thêm luật thứ năm tốn bao nhiêu chỗ | Truy vấn mới + hàm private + chèn lời gọi vào `checkout` + lệnh điều khiển (nếu có) |              |

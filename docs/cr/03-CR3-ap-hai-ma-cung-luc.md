@@ -1,153 +1,226 @@
-# CR3 — Áp hai mã cùng lúc
+# CR3: Áp hai mã cùng lúc
 
-> **Nhánh:** `naive-cr` · **Nhật ký tổng:** [../nhat-ky-dau.md](../nhat-ky-dau.md) ·
-> **Plan liên quan:** P4 (Composite), P8 (Specification), S1 (Single Responsibility)
+- **Nhánh:** `naive-cr`
+- **Nhật ký tổng:** [nhat-ky-dau.md](../nhat-ky-dau.md)
+- **Plan liên quan:** P4 (Composite), P8 (Specification), S1 (Single Responsibility)
 
 ## Yêu cầu
 
 Marketing chạy chương trình "giảm giá + miễn phí ship": khách được nhập **hai mã cùng lúc**.
+
+### 1. Hai nhóm mã
 
 | Nhóm              | Loại mã                        |
 |-------------------|--------------------------------|
 | Mã giảm tiền hàng | `PERCENT`, `FIXED`, `BUY2GET1` |
 | Mã giảm ship      | `FREESHIP`                     |
 
-Luật:
+### 2. Luật
 
 1. Mỗi đơn tối đa 2 mã: **tối đa một mã giảm tiền hàng và một mã giảm ship**.
-2. Hai mã cùng nhóm, nhập trùng một mã, hoặc hơn 2 mã → `ERROR COUPON_COMBINATION_NOT_ALLOWED`
-   (mã lỗi mới).
+2. Hai mã cùng nhóm, nhập trùng một mã, hoặc hơn 2 mã → `ERROR COUPON_COMBINATION_NOT_ALLOWED` (mã lỗi mới).
 3. Thứ tự áp dụng cố định, không phụ thuộc thứ tự nhập: mã giảm tiền trước, mã ship sau.
-4. Đơn tối thiểu của mã ship so với tiền hàng **sau khi** đã trừ mã giảm tiền.
-5. Mỗi mã vẫn chịu đủ luật riêng: tồn tại, hạn dùng, đơn tối thiểu, mỗi khách một lần, giới hạn
-   lượt. Một đơn dùng 2 mã thì tính là đã dùng cả 2, mỗi mã bị trừ một lượt.
-6. Một mã như cũ vẫn chạy y hệt.
+4. Đơn tối thiểu của mã ship được so với tiền hàng **sau khi** đã trừ mã giảm tiền.
+5. Mỗi mã vẫn chịu đủ luật riêng: tồn tại, hạn dùng, đơn tối thiểu, mỗi khách một lần, giới hạn lượt. Một đơn dùng 2 mã
+   thì tính là đã dùng cả 2, mỗi mã bị trừ một lượt.
+6. Dùng một mã như cũ thì vẫn chạy y hệt.
 
-Lệnh:
+### 3. Lệnh
 
 ```
 cart show <khách> [mã1] [mã2]
 checkout <khách> [mã1] [mã2]
 ```
 
-Thứ tự kiểm tra:
+### 4. Thứ tự kiểm tra
 
 1. Tìm từng mã theo thứ tự nhập → `COUPON_NOT_FOUND`.
 2. Kiểm tra tổ hợp một lần cho cả đơn → `COUPON_COMBINATION_NOT_ALLOWED`.
 3. Sắp lại: mã giảm tiền trước, mã ship sau.
-4. Mã giảm tiền: `EXPIRED` → `MIN_ORDER_NOT_MET` (so với `subtotal`) → `ALREADY_USED` →
-   `USAGE_LIMIT_REACHED` → tính `discount`.
-5. Mã ship: `EXPIRED` → `MIN_ORDER_NOT_MET` (so với `subtotal - discount`) → `ALREADY_USED` →
-   `USAGE_LIMIT_REACHED` → `shipping = 0`.
+4. Mã giảm tiền: `EXPIRED` → `MIN_ORDER_NOT_MET` (so với `subtotal`) → `ALREADY_USED` → `USAGE_LIMIT_REACHED` → tính
+   `discount`.
+5. Mã ship: `EXPIRED` → `MIN_ORDER_NOT_MET` (so với `subtotal - discount`) → `ALREADY_USED` → `USAGE_LIMIT_REACHED` →
+   `shipping = 0`.
 
-Ví dụ (giỏ alice có 2 cái SKU1, subtotal 300000):
+### Ví dụ
 
-| Lệnh                                                 | Kết quả                                                           |
-|------------------------------------------------------|-------------------------------------------------------------------|
-| `cart show alice SALE10 SHIP0`                       | `subtotal=300000 discount=30000 shipping=0 total=270000`          |
-| `cart show alice SHIP0 SALE10`                       | Giống trên                                                        |
-| `cart show alice SALE10 GIAM50K`                     | `ERROR COUPON_COMBINATION_NOT_ALLOWED`                            |
-| `cart show alice SHIP0 SHIP0`                        | `ERROR COUPON_COMBINATION_NOT_ALLOWED`                            |
-| `cart show alice SALE10 SHIP300`                     | `ERROR COUPON_MIN_ORDER_NOT_MET` (sau SALE10 còn 270000 < 300000) |
-| `cart show alice SHIP300`                            | `subtotal=300000 discount=0 shipping=0 total=300000`              |
-| `checkout alice SALE10 SHIP0` rồi `report discounts` | `SALE10 uses=1 discount=30000` / `SHIP0 uses=1 discount=0`        |
-| Sau đơn trên, `checkout alice SHIP0`                 | `ERROR COUPON_ALREADY_USED`                                       |
+Giỏ alice có 2 × SKU1 (tiền hàng 300.000đ). Có sẵn 4 mã: `SALE10` và `GIAM50K` (giảm tiền), `SHIP0` (miễn ship, không có
+đơn tối thiểu), `SHIP300` (miễn ship, đơn tối thiểu 300.000đ).
 
-Test: nested class `Cr3TwoCoupons` trong `MainE2ETest` (10 test, có `@BeforeEach` riêng tạo sẵn 4
-mã và giỏ của alice):
+| Lệnh                                                 | Kết quả                                                                   |
+|------------------------------------------------------|---------------------------------------------------------------------------|
+| `cart show alice SALE10 SHIP0`                       | `subtotal=300000 discount=30000 shipping=0 total=270000`                  |
+| `cart show alice SHIP0 SALE10`                       | Giống trên                                                                |
+| `cart show alice SALE10 GIAM50K`                     | `ERROR COUPON_COMBINATION_NOT_ALLOWED`                                    |
+| `cart show alice SHIP0 SHIP0`                        | `ERROR COUPON_COMBINATION_NOT_ALLOWED`                                    |
+| `cart show alice SALE10 SHIP300`                     | `ERROR COUPON_MIN_ORDER_NOT_MET` (sau SALE10 còn 270.000đ, dưới 300.000đ) |
+| `cart show alice SHIP300`                            | `subtotal=300000 discount=0 shipping=0 total=300000`                      |
+| `checkout alice SALE10 SHIP0` rồi `report discounts` | `SALE10 uses=1 discount=30000` / `SHIP0 uses=1 discount=0`                |
+| Sau đơn trên, `checkout alice SHIP0`                 | `ERROR COUPON_ALREADY_USED`                                               |
 
-| Nhóm                      | Test                                                                                     |
-|---------------------------|------------------------------------------------------------------------------------------|
-| Hai mã hợp lệ             | `moneyAndShipCoupon`, `inputOrderDoesNotMatter`                                          |
-| Luật tổ hợp               | `twoMoneyCouponsNotAllowed`, `sameCouponTwiceNotAllowed`, `moreThanTwoCouponsNotAllowed` |
-| Tìm mã, thứ tự áp dụng    | `unknownSecondCoupon`, `shipMinOrderCheckedAfterMoneyDiscount`, `shipMinOrderAloneIsMet` |
-| Lưu trữ (`order_coupons`) | `checkoutTwoCouponsAndReport`, `shipCouponAlreadyUsedAfterCombinedOrder`                 |
+### Test
 
-## Giải pháp mình nghĩ ra trước khi code
+Nested class `Cr3TwoCoupons`, có `@BeforeEach` riêng tạo sẵn 4 mã và giỏ của alice.
 
-- `checkout` và `showCart` hiện chỉ nhận `String couponCode`. Đổi thành `String[]`, đổi chữ ký
-  hàm.
-- Thêm kiểm tra: hai mã thì phải có một mã `FREESHIP` và một mã thuộc `PERCENT`, `FIXED`,
-  `BUY2GET1`.
-- Lưu trữ: chọn tạo bảng mới `order_coupons(order_id, coupon_code, discount)`, mỗi mã của một
-  đơn là một dòng. Lý do: sau này cho dùng 3 mã thì chỉ thêm dòng, không phải thêm cột. Các câu
-  đếm lượt dùng mã phải đổi theo.
+| Test                                      | Kiểm tra                                                                                |
+|-------------------------------------------|-----------------------------------------------------------------------------------------|
+| `moneyAndShipCoupon`                      | Một mã giảm tiền + một mã ship → cả hai cùng áp                                         |
+| `inputOrderDoesNotMatter`                 | Nhập mã ship trước → kết quả giống nhập mã giảm tiền trước                              |
+| `twoMoneyCouponsNotAllowed`               | Hai mã giảm tiền → `COUPON_COMBINATION_NOT_ALLOWED`                                     |
+| `sameCouponTwiceNotAllowed`               | Nhập trùng một mã → `COUPON_COMBINATION_NOT_ALLOWED`                                    |
+| `moreThanTwoCouponsNotAllowed`            | Ba mã → `COUPON_COMBINATION_NOT_ALLOWED`                                                |
+| `unknownSecondCoupon`                     | Mã thứ hai không tồn tại → `COUPON_NOT_FOUND`                                           |
+| `shipMinOrderCheckedAfterMoneyDiscount`   | Đơn tối thiểu của mã ship so với tiền hàng đã trừ giảm giá → `COUPON_MIN_ORDER_NOT_MET` |
+| `shipMinOrderAloneIsMet`                  | Chỉ một mã ship, tiền hàng đủ tối thiểu → miễn ship                                     |
+| `checkoutTwoCouponsAndReport`             | Checkout với 2 mã → `report discounts` có đủ 2 mã, mỗi mã 1 lượt                        |
+| `shipCouponAlreadyUsedAfterCombinedOrder` | Sau đơn dùng 2 mã, dùng lại mã ship → `COUPON_ALREADY_USED`                             |
 
-## Những gì giải pháp ban đầu bỏ sót hoặc hiểu sai
+## Phân tích
 
-**a) Ban đầu định thay `COUPON_ALREADY_USED` bằng luật tổ hợp.** Sai. Hai luật nhìn theo hai
-hướng khác nhau:
+### Luật tổ hợp không thay được `ALREADY_USED`
+
+Hai luật nhìn theo hai hướng khác nhau:
 
 | Kiểm tra       | Nhìn vào đâu | Câu hỏi                                     |
 |----------------|--------------|---------------------------------------------|
 | Tổ hợp         | Đơn đang đặt | Các mã nhập lần này có đi chung được không? |
 | `ALREADY_USED` | Các đơn cũ   | Khách đã dùng mã này ở đơn trước chưa?      |
 
-Bỏ `ALREADY_USED` thì khách chỉ cần ghép `SALE10` với một mã ship bất kỳ là dùng lại `SALE10`
-vô hạn lần. Luật tổ hợp là **thêm vào**; 5 luật cũ **giữ nguyên**, chạy cho từng mã.
+Bỏ `ALREADY_USED` thì khách chỉ cần ghép `SALE10` với một mã ship bất kỳ là dùng lại `SALE10` vô hạn lần. Luật tổ hợp là
+luật **thêm vào**. 5 luật cũ **giữ nguyên** và chạy cho từng mã.
 
-**b) Luật tổ hợp cần đủ trường hợp,** không chỉ "1 FREESHIP + 1 loại khác": 0 mã và 1 mã hợp
-lệ; 2 mã phải khác nhóm; trùng mã báo lỗi; hơn 2 mã báo lỗi.
+### Luật tổ hợp phải phủ đủ trường hợp
 
-**c) Ban đầu chưa nghĩ tới lưu trữ.** Bảng `orders` chỉ có một cột `coupon_code`. Ba chỗ đang
-đọc cột đó đều giả định "mỗi đơn một mã":
+Không chỉ là "1 FREESHIP + 1 loại khác":
 
-| Method                     | Dùng cho                   |
-|----------------------------|----------------------------|
-| `countByCustomerAndCoupon` | Luật `ALREADY_USED`        |
-| `countByCoupon`            | Luật `USAGE_LIMIT_REACHED` |
-| `discountsByCoupon`        | Báo cáo `report discounts` |
+- 0 mã và 1 mã: hợp lệ.
+- 2 mã: phải khác nhóm.
+- Trùng mã: lỗi.
+- Hơn 2 mã: lỗi.
 
-Sau CR3 cả ba phải đọc `order_coupons`. `countByCustomerAndCoupon` phải `JOIN` với `orders` vì
-`order_coupons` không có cột `customer`.
+### Lưu "đơn dùng mã nào" ở đâu
 
-**d) Thứ tự áp dụng không có chỗ trong code cũ.** Mã ship so đơn tối thiểu với
-`subtotal - discount`, nên phải xử lý mã giảm tiền trước. Khách nhập `SHIP0 SALE10` thì code phải
-tự sắp lại. Khối `if` theo loại mã cũ không có khái niệm "trước / sau".
+Bảng `orders` chỉ có một cột `coupon_code`.
 
-**e) Migration phải chép dữ liệu cũ.** Các đơn cũ có `orders.coupon_code` phải được chép sang
-`order_coupons`, nếu không lịch sử dùng mã của chúng biến mất (khách dùng lại được, lượt không bị
-trừ, báo cáo thiếu).
+| Cách                                                                                          | Vấn đề                                                                         |
+|-----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| Thêm cột `coupon_code_2`                                                                      | Sau này cho dùng 3 mã lại phải thêm cột, và mọi câu truy vấn phải xét từng cột |
+| **Bảng mới `order_coupons(order_id, coupon_code, discount)`**, mỗi mã của một đơn là một dòng | Thêm 1 bảng và 1 migration. Dùng 3 mã thì chỉ thêm dòng.                       |
 
-**f) Cột `orders.coupon_code` thành cột thừa.** Giữ lại nhưng không đọc, không ghi nữa (đơn mới
-để `NULL`). Xoá cột là bước "contract" của expand / migrate / contract, để sau.
+Chọn bảng mới. Ba hàm đang đọc cột `orders.coupon_code` đều giả định "mỗi đơn một mã", nên phải chuyển sang đọc
+`order_coupons`:
 
-**g) Checkout ghi thêm dữ liệu mà vẫn không có transaction.** Lưu đơn, lưu dòng hàng, lưu
-`order_coupons`, trừ kho, xoá giỏ: thêm một chỗ có thể "lưu nửa chừng".
+| Hàm                        | Dùng cho                                                                                   |
+|----------------------------|--------------------------------------------------------------------------------------------|
+| `countByCustomerAndCoupon` | Luật `ALREADY_USED`. Phải `JOIN` với `orders`, vì `order_coupons` không có cột `customer`. |
+| `countByCoupon`            | Luật `USAGE_LIMIT_REACHED`                                                                 |
+| `discountsByCoupon`        | Báo cáo `report discounts`                                                                 |
 
-**h) Và tất cả vẫn phải làm ở hai nơi** (`CartService`, `OrderService`), giống CR1 và CR2.
+### Thứ tự áp dụng không có chỗ trong code cũ
 
-## Cách đã làm
+Mã ship so đơn tối thiểu với `subtotal - discount`, nên phải xử lý mã giảm tiền trước. Khách nhập `SHIP0 SALE10` thì
+code phải tự sắp lại. Khối `if` theo loại mã của CR1 không có khái niệm "trước / sau".
 
-Trong mỗi service, khối "kiểm tra mã và tính tiền" được viết lại:
+### Những điểm dễ bỏ sót
+
+- **Migration phải chép dữ liệu cũ.** Các đơn cũ có `orders.coupon_code` phải được chép sang `order_coupons`. Nếu không,
+  lịch sử dùng mã của chúng biến mất: khách dùng lại được, lượt không bị trừ, báo cáo thiếu.
+- **Cột `orders.coupon_code` thành cột thừa.** Giữ lại nhưng không đọc, không ghi nữa (đơn mới để `NULL`). Xoá cột là
+  bước "contract" của expand / migrate / contract, để sau.
+- **`checkout` ghi thêm dữ liệu mà vẫn không có transaction.** Lưu đơn, lưu dòng hàng, lưu `order_coupons`, trừ kho, xoá
+  giỏ: thêm một chỗ có thể "lưu nửa chừng".
+- **Tất cả vẫn phải làm ở hai nơi** (`CartService`, `OrderService`), giống CR1 và CR2.
+
+## Giải pháp đề xuất
+
+### Migration `V6`
+
+Tạo bảng `order_coupons(order_id, coupon_code, discount, PRIMARY KEY (order_id, coupon_code))`, rồi `INSERT ... SELECT`
+chép mã của các đơn cũ từ `orders.coupon_code`.
+
+### `OrderRepository`
+
+- Thêm `insertCoupon(orderId, code, discount)`.
+- `countByCustomerAndCoupon`, `countByCoupon`, `discountsByCoupon` chuyển sang đọc `order_coupons`.
+
+### `CartService.showCart` và `OrderService.checkout`
+
+Chữ ký đổi từ `String couponCode` sang `String[] couponCodes`. Khối "kiểm tra mã và tính tiền" được viết lại, giống nhau
+ở cả hai:
 
 1. Vòng lặp tìm từng mã → `NOT_FOUND`.
 2. Hơn 2 mã → `COMBINATION_NOT_ALLOWED`.
-3. Vòng lặp chia mã vào hai "ô" `moneyCoupon` / `shipCoupon`; mã rơi vào ô đã có người →
-   `COMBINATION_NOT_ALLOWED` (bắt luôn trùng mã và hai mã cùng nhóm).
+3. Vòng lặp chia mã vào hai "ô" `moneyCoupon` / `shipCoupon`. Mã rơi vào ô đã có mã khác → `COMBINATION_NOT_ALLOWED`.
+   Cách này bắt luôn cả trùng mã và hai mã cùng nhóm.
 4. Khối mã giảm tiền (5 luật + tính `discount`), viết **trước**.
 5. Khối mã ship (5 luật, đơn tối thiểu so với `subtotal - discount`, `shipping = 0`), viết **sau**.
 
-Thứ tự áp dụng nằm ở **thứ tự các dòng code**. Cờ `freeShip` và nhánh `FREESHIP` của CR1 biến
-mất. Controller tách mã bằng `Arrays.copyOfRange(parts, 3, ...)` cho `cart show` và
-`Arrays.copyOfRange(parts, 2, ...)` cho `checkout`.
+Thứ tự áp dụng nằm ở **thứ tự các dòng code**. Cờ `freeShip` và nhánh `FREESHIP` của CR1 không còn nữa.
+
+### `OrderService.checkout` (thêm)
+
+- Ghi `null` vào `orders.coupon_code`.
+- Lưu `order_coupons`: mã giảm tiền lưu kèm `discount`, mã ship lưu `0`.
+
+### `ShopController`
+
+Tách danh sách mã bằng `Arrays.copyOfRange(parts, 3, ...)` cho `cart show` và `Arrays.copyOfRange(parts, 2, ...)` cho
+`checkout`.
+
+## Chỗ phải sửa
+
+| File                                 | Việc                                                                                          |
+|--------------------------------------|-----------------------------------------------------------------------------------------------|
+| `V6__create_order_coupons.sql` (mới) | Bảng `order_coupons`, chép dữ liệu cũ                                                         |
+| `repository/OrderRepository.java`    | Thêm `insertCoupon`; 3 truy vấn đọc `order_coupons`                                           |
+| `service/OrderService.java`          | Import; chữ ký; khối kiểm tra và tính tiền; ghi `null` vào `coupon_code`; lưu `order_coupons` |
+| `service/CartService.java`           | Import; chữ ký; khối kiểm tra và tính tiền                                                    |
+| `controller/ShopController.java`     | Import; nhánh `checkout`; nhánh `cart show`                                                   |
+| `MainE2ETest.java`                   | Nested class `Cr3TwoCoupons` (10 test)                                                        |
+
+## Cái giá còn lại
+
+- **5 luật áp mã giờ bị chép 4 lần**: 2 khối (mã giảm tiền, mã ship) × 2 service. Thêm luật thứ sáu là sửa 4 nơi.
+- **Thứ tự áp dụng mã là thứ tự các dòng code**, không phải dữ liệu hay một cấu trúc có tên. Muốn đổi thứ tự hay thêm
+  nhóm mã thứ ba là phải viết lại cả khối.
+- **Cột `orders.coupon_code` thừa** vẫn nằm trong bảng.
+- **`checkout` thêm một bước ghi mà không có transaction.**
+- **Danh sách mã là `String[]`, loại mã là `String`.** Nhóm của mã (giảm tiền / giảm ship) được suy ra từ chuỗi `type` ở
+  2 nơi.
+
+## Hướng lâu dài
+
+- **P4 (Composite):** nhiều mã gộp thành một "mã tổng" có cùng cách dùng như một mã đơn. `showCart` và `checkout` không
+  cần biết đơn có 1 hay 2 mã.
+- **P8 (Specification):** luật tổ hợp và 5 luật của từng mã là các Specification ghép được, viết một lần, dùng cho cả
+  hai nhóm mã và cả hai service.
+- **S1 (Single Responsibility):** "kiểm tra mã và tính tiền" ra khỏi `CartService` và `OrderService`, về một chỗ duy
+  nhất.
 
 ## Kết quả trên bản thô
 
-**Trước khi sửa code:** `Tests run: 52, Failures: 9`. Chín test CR3 đỏ, trừ
-`shipMinOrderAloneIsMet` (một mã, code cũ đã đúng). Controller cũ chỉ nhận mã khi
-`parts.length == 4` (`cart show`) hoặc `== 3` (`checkout`); lệnh có 2 mã bị coi là **không có mã
-nào**, trả về giá gốc mà không báo lỗi.
+### Trước khi sửa code (chỉ có test)
 
-**Trạng thái trung gian:**
+```
+Tests run: 52, Failures: 9
+```
 
-| Sau bước                          | Kết quả        | Vì sao                                                                                                                                                                                                                                                     |
-|-----------------------------------|----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Migration + `OrderRepository`     | `Failures: 15` | Phía đọc đã chuyển sang `order_coupons`, phía ghi chưa ghi gì → 6 test cũ hỏng thêm (`couponOncePerCustomer`, `couponUsageLimitReached`, `discountsByCoupon`, `buy2Get1CheckoutAndReport`, `cartShowCouponAlreadyUsed`, `cartShowCouponUsageLimitReached`) |
-| `OrderService` + nhánh `checkout` | `Failures: 7`  | 6 test cũ và 2 test checkout CR3 xanh lại; 7 test `cart show` CR3 còn đỏ                                                                                                                                                                                   |
-| `CartService` + nhánh `cart show` | `Failures: 0`  | Xong                                                                                                                                                                                                                                                       |
+9 trên 10 test CR3 đỏ. Controller cũ chỉ nhận mã khi `parts.length == 4` (`cart show`) hoặc `== 3` (`checkout`). Lệnh có
+2 mã bị coi là **không có mã nào**, trả về giá gốc mà không báo lỗi.
 
-**`git show --stat` của commit `1d63e3e` (`cr3: allow one money coupon and one ship coupon per order`):**
+| Test                     | Vì sao đã xanh                         |
+|--------------------------|----------------------------------------|
+| `shipMinOrderAloneIsMet` | Chỉ dùng một mã, code cũ đã xử lý đúng |
+
+### Sau khi sửa code
+
+```
+Tests run: 52, Failures: 0, Errors: 0
+```
+
+### Thống kê commit
+
+Commit `1d63e3e` (`cr3: allow one money coupon and one ship coupon per order`). Lệnh: `git show --stat`
 
 ```
  src/main/java/io/github/tuantha8203/controller/ShopController.java  | 15 +++++----------
@@ -159,37 +232,45 @@ nào**, trả về giá gốc mà không báo lỗi.
  6 files changed, 224 insertions(+), 56 deletions(-)
 ```
 
-| Chỉ số               | Giá trị                                                                                                                                                                                                                                                                                                            |
-|----------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Số file sửa / thêm   | 6 — 4 file Java, 1 migration mới, 1 file test                                                                                                                                                                                                                                                                      |
-| Số chỗ phải sửa      | 16 — migration 1; `OrderRepository` 4 (3 query + `insertCoupon`); `OrderService` 5 (import, chữ ký, khối kiểm tra và tính tiền, ghi `null` vào `coupon_code`, lưu `order_coupons`); `CartService` 3 (import, chữ ký, khối kiểm tra và tính tiền); `ShopController` 3 (import, nhánh `checkout`, nhánh `cart show`) |
-| Dòng code thêm / xoá | 145 / 56 (4 file Java), cộng migration 11 dòng                                                                                                                                                                                                                                                                     |
-| Bug sinh ra khi sửa  | 0 — nhưng giữa chừng có lúc 6 tính năng cũ hỏng cùng lúc                                                                                                                                                                                                                                                           |
-| Rủi ro còn lại       | 5 luật áp mã giờ bị chép **4 lần** (2 khối × 2 service); cột `orders.coupon_code` thừa; checkout thêm một bước ghi mà không có transaction                                                                                                                                                                         |
-| Smell                | Shotgun Surgery, Duplicated Code, Long Method, Primitive Obsession (`String[]` cho danh sách mã, `String` cho loại mã)                                                                                                                                                                                             |
+### Số liệu
 
-Sau khi sửa: `Tests run: 52, Failures: 0, Errors: 0`.
+| Chỉ số                        | Giá trị                                                                                                                                                                                                                                                                                                              |
+|-------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Số file                       | 6: 4 file code cũ sửa + 1 migration + 1 test                                                                                                                                                                                                                                                                         |
+| Số dòng                       | +224 -56                                                                                                                                                                                                                                                                                                             |
+| Code cũ phải sửa              | `OrderService` 84 dòng đổi, `CartService` 81 dòng đổi, `OrderRepository` +18 -3, `ShopController` +5 -10 (tổng 4 file +145 -56)                                                                                                                                                                                      |
+| Migration                     | +11                                                                                                                                                                                                                                                                                                                  |
+| Test                          | +68 (10 test mới)                                                                                                                                                                                                                                                                                                    |
+| Số chỗ phải sửa | 16: migration 1; `OrderService` 5 (import, chữ ký, khối kiểm tra và tính tiền, ghi `null` vào `coupon_code`, lưu `order_coupons`); `OrderRepository` 4 (3 truy vấn + `insertCoupon`); `CartService` 3 (import, chữ ký, khối kiểm tra và tính tiền); `ShopController` 3 (import, nhánh `checkout`, nhánh `cart show`) |
+| Số bản sao của 5 luật áp mã   | 4 (2 khối × 2 service)                                                                                                                                                                                                                                                                                               |
+| Bug                           | 0 bug mới. Giữa chừng có lúc 6 tính năng cũ hỏng cùng lúc (xem Ghi chú).                                                                                                                                                                                                                                             |
+| Rủi ro                        | Luật áp mã 4 bản sao; cột `orders.coupon_code` thừa; `checkout` thêm một bước ghi mà không có transaction                                                                                                                                                                                                            |
 
-**Ghi chú:**
+### Ghi chú
 
-- CR lớn nhất từ đầu tới giờ: 16 chỗ sửa, gấp gần 3 lần CR1. Nguyên nhân chính không phải luật
-  mới khó, mà là **giả định "mỗi đơn một mã" nằm rải ở mọi tầng**: lệnh CLI, chữ ký service,
-  khối tính tiền, schema, 3 câu query, báo cáo.
-- Cùng một khái niệm "lượt dùng mã" mà phía đọc (3 query) và phía ghi (`checkout`) tách rời.
-  Đổi một phía mà chưa đổi phía kia là 6 tính năng cũ hỏng cùng lúc.
-- 5 luật áp mã giờ có 4 bản sao gần giống nhau. Thêm luật thứ 6 là phải sửa 4 nơi.
-- Thứ tự áp dụng mã được biểu diễn bằng **thứ tự các dòng code**, không phải bằng dữ liệu hay một
-  cấu trúc có tên. Muốn đổi thứ tự hay thêm nhóm mã thứ ba là phải viết lại cả khối.
-- Lệnh có tham số thừa trước đây bị bỏ qua im lặng (2 mã bị coi là 0 mã). Đây là một dạng lỗi
-  nguy hiểm: sai mà không ai biết.
+- **CR lớn nhất tính tới CR3:** 16 chỗ sửa, gấp gần 3 lần CR1. Nguyên nhân chính không phải luật mới khó, mà là **giả
+  định "mỗi đơn một mã" nằm rải ở mọi tầng**: lệnh dòng lệnh, chữ ký service, khối tính tiền, schema, 3 câu truy vấn,
+  báo cáo (Shotgun Surgery).
+- **Giữa chừng có lúc 6 tính năng cũ hỏng cùng lúc.** Sau khi làm migration và `OrderRepository`: `Failures: 15`. Phía
+  đọc đã chuyển sang `order_coupons` nhưng phía ghi chưa ghi gì, nên 6 test cũ hỏng thêm: `couponOncePerCustomer`,
+  `couponUsageLimitReached`, `discountsByCoupon`, `buy2Get1CheckoutAndReport`, `cartShowCouponAlreadyUsed`,
+  `cartShowCouponUsageLimitReached`. Sau khi làm `OrderService` và nhánh `checkout`: `Failures: 7`, 6 test cũ và 2 test
+  checkout CR3 xanh lại. Sau khi làm `CartService` và nhánh `cart show`: `Failures: 0`. Cùng một khái niệm "lượt dùng
+  mã" mà phía đọc (3 truy vấn) và phía ghi (`checkout`) tách rời nhau.
+- **5 luật áp mã giờ có 4 bản sao gần giống nhau.** Thêm luật thứ sáu là phải sửa 4 nơi (Duplicated Code).
+- **Khối "kiểm tra mã và tính tiền" giờ là đoạn dài nhất của cả `showCart` lẫn `checkout`.** Thứ tự áp dụng được biểu
+  diễn bằng thứ tự các dòng code trong khối đó (Long Method).
+- **Lệnh có tham số thừa trước CR3 bị bỏ qua im lặng.** 2 mã bị coi là 0 mã. Đây là dạng lỗi nguy hiểm: sai mà không ai
+  biết.
+- **Danh sách mã là `String[]`, loại mã là `String`.** Nhóm mã được suy ra từ chuỗi `type` (Primitive Obsession).
 
-## Sau refactor (điền ở giai đoạn 2)
+## Sau refactor
 
-| Chỉ số                    | Giá trị |
-|---------------------------|---------|
-| Số file sửa / thêm        |         |
-| Số chỗ phải sửa           |         |
-| Có phải sửa code cũ không |         |
-| Bug / rủi ro              |         |
-
-**Ghi chú:**
+| Chỉ số                                    | Bản thô                                               | Sau refactor |
+|-------------------------------------------|-------------------------------------------------------|--------------|
+| Số file                                   | 6                                                     |              |
+| Số dòng                                   | +224 -56 (code cũ +145 -56)                           |              |
+| Số chỗ phải sửa             | 16                                                    |              |
+| Số bản sao của 5 luật áp mã               | 4                                                     |              |
+| Thêm luật áp mã thứ sáu tốn bao nhiêu chỗ | 4 (2 khối × 2 service)                                |              |
+| Bug / rủi ro                              | 0 bug; giữa chừng 6 tính năng cũ hỏng; luật 4 bản sao |              |

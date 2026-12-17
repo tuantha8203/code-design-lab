@@ -2,17 +2,17 @@
 
 - **Nhánh:** `naive-cr`
 - **Nhật ký tổng:** [nhat-ky-dau.md](../nhat-ky-dau.md)
-- **Plan liên quan:** Decorator, Proxy, Single Responsibility
+- **Plan liên quan:** Decorator, Proxy, S1 (Single Responsibility)
 
 ## Yêu cầu
 
 Đội vận hành cần ba thứ:
 
-1. **Log:** biết mỗi lần gọi ra ngoài (cổng thanh toán, email, SMS) đã xảy ra gì.
-2. **Retry:** cổng thanh toán và cổng SMS hay lỗi chập chờn, lỗi tạm thời thì phải thử lại.
-3. **Cache:** bớt số lần đọc bảng `products`, vì cùng một sản phẩm đang bị đọc nhiều lần trong một thao tác.
+- **Log:** biết mỗi lần gọi ra ngoài (cổng thanh toán, email, SMS) đã xảy ra gì.
+- **Retry:** cổng thanh toán và cổng SMS hay lỗi chập chờn, lỗi tạm thời thì phải thử lại.
+- **Cache:** bớt số lần đọc bảng `products`, vì cùng một sản phẩm đang bị đọc nhiều lần trong một thao tác.
 
-### Phần A: Log mọi lần gọi ra ngoài
+### 1. Log mọi lần gọi ra ngoài
 
 Mỗi lần gọi ra ngoài thì ghi 1 dòng. Có retry thì mỗi lần thử 1 dòng.
 
@@ -35,7 +35,7 @@ Mỗi lần gọi ra ngoài thì ghi 1 dòng. Có retry thì mỗi lần thử 1
 - `log show` trả về tất cả dòng log theo thứ tự, nối bằng `\n`. Chưa có dòng nào thì trả về chuỗi rỗng.
 - Dòng `[LOG] ...` trên `System.err` của CR6 / CR7 giữ nguyên.
 
-### Phần B: Retry khi lỗi tạm thời
+### 2. Retry khi lỗi tạm thời
 
 - `DOWN` thì thử lại, **tối đa 3 lần, tính cả lần đầu**. `DECLINED` thì dừng ngay.
 - Áp dụng cho `PAY`, `REFUND`, `SMS`. `EMAIL` không có chế độ lỗi nên chỉ log, luôn `attempt=1`.
@@ -55,7 +55,7 @@ Mỗi lần gọi ra ngoài thì ghi 1 dòng. Có retry thì mỗi lần thử 1
 | `sms set fail`         | `OK sms fail`         | Luôn `DOWN` (cổng SMS sập hẳn)                                                                                              |
 | `sms set down <n>`     | `OK sms down <n>`     | `n` lần gửi tiếp theo `DOWN`, sau đó về `ok`                                                                                |
 
-### Phần C: Cache sản phẩm
+### 3. Cache sản phẩm
 
 - Mỗi SKU chỉ được đọc từ bảng `products` **tối đa 1 lần**, cho tới khi sản phẩm đó thay đổi.
 - Sản phẩm thay đổi khi: thêm sản phẩm, trừ kho, cộng kho. Sau khi thay đổi, lần đọc tiếp theo **phải thấy dữ liệu
@@ -77,21 +77,21 @@ Mỗi lần gọi ra ngoài thì ghi 1 dòng. Có retry thì mỗi lần thử 1
 
 ### Test
 
-| Nhóm  | Test                       | Kiểm tra                                                                               |
-|-------|----------------------------|----------------------------------------------------------------------------------------|
-| Log   | `logEmptyAtStart`          | `log show` → chuỗi rỗng                                                                |
-| Log   | `logCheckout`              | 3 dòng `PAY`, `EMAIL confirm`, `SMS confirm` đúng thứ tự                               |
-| Log   | `logCancel`                | Sau 3 dòng checkout là 3 dòng `REFUND`, `EMAIL cancel`, `SMS cancel`                   |
-| Retry | `payRetrySucceeds`         | `payment set down 2` → đơn thành công, 3 dòng `PAY`                                    |
-| Retry | `payRetryGivesUp`          | `payment set down 3` → `PAYMENT_FAILED`, giỏ còn, không có đơn                         |
-| Retry | `payDeclinedNoRetry`       | `payment set fail` → 1 dòng `DECLINED`                                                 |
-| Retry | `refundRetrySucceeds`      | `payment set down 1` → huỷ thành công, 2 dòng `REFUND`                                 |
-| Retry | `smsRetryGivesUp`          | `sms set down 5` → đơn vẫn OK, 3 dòng `SMS ... DOWN`                                   |
-| Retry | `quickPayRetry`            | QuickPay + `payment set down 1` → 2 dòng `PAY quickpay`                                |
-| Cache | `productShowReadsOnce`     | 3 lần `product show SKU1` → `product-queries 1`                                        |
-| Cache | `checkoutReadsEachSkuOnce` | `cart add` 2 SKU + `cart show` + `checkout` → `product-queries 2`                      |
-| Cache | `cacheSeesStockChange`     | Sau checkout và sau huỷ, `product show` thấy kho mới                                   |
-| Cache | `cacheSeesNewProduct`      | `product show NEW` báo không có → `product add NEW` → `product show NEW` thấy sản phẩm |
+| Test                       | Kiểm tra                                                                               |
+|----------------------------|----------------------------------------------------------------------------------------|
+| `logEmptyAtStart`          | `log show` → chuỗi rỗng                                                                |
+| `logCheckout`              | 3 dòng `PAY`, `EMAIL confirm`, `SMS confirm` đúng thứ tự                               |
+| `logCancel`                | Sau 3 dòng checkout là 3 dòng `REFUND`, `EMAIL cancel`, `SMS cancel`                   |
+| `payRetrySucceeds`         | `payment set down 2` → đơn thành công, 3 dòng `PAY`                                    |
+| `payRetryGivesUp`          | `payment set down 3` → `PAYMENT_FAILED`, giỏ còn, không có đơn                         |
+| `payDeclinedNoRetry`       | `payment set fail` → 1 dòng `DECLINED`                                                 |
+| `refundRetrySucceeds`      | `payment set down 1` → huỷ thành công, 2 dòng `REFUND`                                 |
+| `smsRetryGivesUp`          | `sms set down 5` → đơn vẫn OK, 3 dòng `SMS ... DOWN`                                   |
+| `quickPayRetry`            | QuickPay + `payment set down 1` → 2 dòng `PAY quickpay`                                |
+| `productShowReadsOnce`     | 3 lần `product show SKU1` → `product-queries 1`                                        |
+| `checkoutReadsEachSkuOnce` | `cart add` 2 SKU + `cart show` + `checkout` → `product-queries 2`                      |
+| `cacheSeesStockChange`     | Sau checkout và sau huỷ, `product show` thấy kho mới                                   |
+| `cacheSeesNewProduct`      | `product show NEW` báo không có → `product add NEW` → `product show NEW` thấy sản phẩm |
 
 ## Phân tích
 
@@ -212,11 +212,11 @@ Thêm `productQueries()` và `resetStats()`, chuyển tiếp xuống repository.
 | `service/PaymentService.java`       | Constructor nhận `CallLog`; chế độ `down`; `nextResult`, `attempt`, `callWithRetry`; `pay`, `refund` gọi `callWithRetry` |
 | `service/SmsService.java`           | Constructor nhận `CallLog`; chế độ `down`; hàm `send` có retry và log                                                    |
 | `service/EmailService.java`         | Constructor nhận `CallLog`; log ở 2 hàm                                                                                  |
-| `repository/ProductRepository.java` | Cache, bộ đếm, xoá cache ở 3 hàm ghi                                                                                     |
+| `repository/ProductRepository.java` | Import; cache, bộ đếm, xoá cache ở 3 hàm ghi                                                                             |
 | `service/ProductService.java`       | `productQueries`, `resetStats`                                                                                           |
 | `controller/ShopController.java`    | Field + constructor `CallLog`; sửa `payment set`, `sms set`; thêm `log show`, `stats`                                    |
 | `Main.java`                         | Tạo `CallLog`, truyền vào 4 chỗ                                                                                          |
-| `MainE2ETest.java`                  | Nested class CR8                                                                                                         |
+| `MainE2ETest.java`                  | Nested class `Cr8LogRetryCache` (13 test)                                                                                |
 
 `OrderService` và `CartService` **không sửa**.
 
@@ -241,7 +241,7 @@ Thêm `productQueries()` và `resetStats()`, chuyển tiếp xuống repository.
 - **Decorator:** `LoggingPaymentGateway`, `RetryingPaymentGateway` bọc quanh cổng thật. Log và retry viết một lần, áp
   cho mọi cổng và mọi kênh. Service gọi cổng không biết có log hay retry.
 - **Proxy:** `CachingProductRepository` bọc `ProductRepository`. Repository thật chỉ lo SQL.
-- **Single Responsibility:** gọi cổng, thử lại, ghi log là 3 lý do thay đổi khác nhau, nên tách thành 3 class.
+- **S1 (Single Responsibility):** gọi cổng, thử lại, ghi log là 3 lý do thay đổi khác nhau, nên tách thành 3 class.
 
 ## Kết quả trên bản thô
 
@@ -251,11 +251,13 @@ Thêm `productQueries()` và `resetStats()`, chuyển tiếp xuống repository.
 [ERROR] Tests run: 98, Failures: 11, Errors: 0, Skipped: 0
 ```
 
-11 trên 13 test CR8 đỏ, vì `log show`, `stats` và chế độ `down` chưa tồn tại.
+11 trên 13 test CR8 đỏ, vì `log show`, `stats` và chế độ `down` chưa tồn tại. Hai test **xanh ngay từ đầu**, là lưới an
+toàn: thêm cache mà quên xoá cache ở một hàm ghi nào đó thì chúng sẽ đỏ.
 
-Hai test `cacheSeesStockChange` và `cacheSeesNewProduct` **xanh ngay từ đầu**. Chưa có cache thì lần nào cũng đọc
-database, nên luôn thấy dữ liệu mới. Hai test này không kiểm tra tính năng mới. Chúng là lưới an toàn: thêm cache mà
-quên xoá cache ở một hàm ghi nào đó thì chúng sẽ đỏ.
+| Test                   | Vì sao đã xanh                                                  |
+|------------------------|-----------------------------------------------------------------|
+| `cacheSeesStockChange` | Chưa có cache, lần nào cũng đọc database, nên luôn thấy kho mới |
+| `cacheSeesNewProduct`  | Như trên, luôn thấy sản phẩm vừa thêm                           |
 
 ### Sau khi sửa code
 
@@ -265,7 +267,10 @@ quên xoá cache ở một hàm ghi nào đó thì chúng sẽ đỏ.
 
 Các test cũ của CR5, CR6, CR7 dùng `payment set fail` / `sms set fail` vẫn xanh, không phải sửa.
 
-### `git --no-pager show --stat HEAD`
+### Thống kê commit
+
+Commit `fa91906` (`cr8: log external calls, retry transient failures, cache products`). Lệnh:
+`git --no-pager show --stat HEAD`
 
 ```
 commit fa919068700a137147320677bdcdb16a9f001edc (HEAD -> naive-cr)
@@ -288,28 +293,28 @@ Date:   Thu Dec 17 14:23:53 2026 +0700
 
 ### Số liệu
 
-| Chỉ số                                                                   | Giá trị                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-|--------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Số file                                                                  | 9: 7 file code cũ sửa + 1 file mới (`CallLog`) + 1 test                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Số dòng                                                                  | +392 -52                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Code cũ phải sửa (dòng đổi)                                              | `PaymentService` 125, `SmsService` 56, `ProductRepository` 32, `ShopController` 27, `ProductService` 12, `EmailService` 11, `Main` 9 (tổng +220 -52)                                                                                                                                                                                                                                                                                                                                                          |
-| File mới                                                                 | `CallLog` +19                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Test                                                                     | +153 (13 test)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Số chỗ phải sửa trong code cũ                                            | 33: `PaymentService` 7 (constructor, `setDown`, `pay`, `refund`, `callWithRetry`, `attempt`, `nextResult`), `SmsService` 6 (constructor, `setDown`, 2 hàm gửi, `send`, `nextResult`), `ProductRepository` 6 (field cache + bộ đếm, `insert`, `findBySku`, `reduceStock`, `increaseStock`, 2 hàm bộ đếm), `Main` 5 (tạo `CallLog`, 3 service, `ShopController`), `ShopController` 4 (field + constructor, `payment set`, `sms set`, 3 lệnh mới), `EmailService` 3 (constructor, 2 hàm gửi), `ProductService` 2 |
-| Số chỗ sửa trong logic nghiệp vụ (`OrderService`, `CartService`)         | 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `findBySku` thật sự chạy khi `cart add` 2 SKU + `cart show` + `checkout` | 8 → 2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Bug                                                                      | 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Rủi ro                                                                   | Retry và log lặp ở 2–3 class; cache sai nếu bảng `products` bị sửa ngoài `ProductRepository`                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Chỉ số                                                                   | Giá trị                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+|--------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Số file                                                                  | 9: 7 file code cũ sửa + 1 file mới (`CallLog`) + 1 test                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Số dòng                                                                  | +392 -52                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Code cũ phải sửa                                                         | Số dòng đổi: `PaymentService` 125, `SmsService` 56, `ProductRepository` 32, `ShopController` 27, `ProductService` 12, `EmailService` 11, `Main` 9 (tổng +220 -52)                                                                                                                                                                                                                                                                                                                                                                             |
+| File mới                                                                 | `CallLog` +19                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Test                                                                     | +153 (13 test mới)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Số chỗ phải sửa                                                          | 35: `PaymentService` 7 (constructor, `setDown`, `pay`, `refund`, `callWithRetry`, `attempt`, `nextResult`), `ProductRepository` 7 (import, field cache + bộ đếm, `insert`, `findBySku`, `reduceStock`, `increaseStock`, 2 hàm bộ đếm), `SmsService` 6 (constructor, `setDown`, 2 hàm gửi, `send`, `nextResult`), `Main` 5 (tạo `CallLog`, 3 service, `ShopController`), `ShopController` 4 (field + constructor, `payment set`, `sms set`, 3 lệnh mới), `EmailService` 3 (constructor, 2 hàm gửi), `ProductService` 2, 1 file mới (`CallLog`) |
+| Số chỗ sửa trong logic nghiệp vụ (`OrderService`, `CartService`)         | 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `findBySku` thật sự chạy khi `cart add` 2 SKU + `cart show` + `checkout` | 8 → 2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Bug                                                                      | 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Rủi ro                                                                   | Retry và log lặp ở 2–3 class; cache sai nếu bảng `products` bị sửa ngoài `ProductRepository`                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### Ghi chú
 
 - **Logic nghiệp vụ không phải sửa dòng nào**, vì log, retry, cache đều đặt bên trong class đang gọi ra ngoài hoặc đang
-  đọc database. Đổi lại, **7 file hạ tầng** phải sửa, tổng 33 chỗ. Đây là CR có nhiều chỗ sửa nhất từ đầu tới giờ, dù
-  không thêm tính năng nghiệp vụ nào.
+  đọc database. Đổi lại, 7 file hạ tầng phải sửa, cộng 1 file mới, tổng **35 chỗ**. Đây là CR có nhiều chỗ sửa nhất
+  trong cả 13 CR, dù không thêm tính năng nghiệp vụ nào (Shotgun Surgery).
 - **`PaymentService` gần như viết lại** (125 dòng đổi). Class này giờ làm 4 việc: chọn cổng, giả lập kết quả, thử lại,
   ghi log. Mỗi việc là một lý do thay đổi riêng (Divergent Change).
 - **Lặp code:** vòng retry có 2 bản (`PaymentService.callWithRetry`, `SmsService.send`). `MAX_ATTEMPTS = 3`, `setDown`,
-  khối xử lý chế độ `down` trong `nextResult` cũng mỗi thứ 2 bản. Định dạng dòng log nằm ở 3 class.
+  khối xử lý chế độ `down` trong `nextResult` cũng mỗi thứ 2 bản. Định dạng dòng log nằm ở 3 class (Duplicated Code).
 - **Kết quả là chuỗi `"OK"` / `"DECLINED"` / `"DOWN"`**, chế độ là chuỗi `"ok"` / `"fail"` / `"random"` / `"down"`. Gõ
   sai một chữ là rơi vào nhánh `random` mà không có lỗi biên dịch (Primitive Obsession).
 - **`downRemaining` chỉ có nghĩa khi `mode` là `"down"`.** Ở mọi chế độ khác thì field này nằm đó vô nghĩa (Temporary
@@ -324,8 +329,8 @@ Date:   Thu Dec 17 14:23:53 2026 +0700
 | Chỉ số                                          | Bản thô                                                                                                                 | Sau refactor |
 |-------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|--------------|
 | Số file                                         | 9                                                                                                                       |              |
-| Số dòng                                         | +392 -52                                                                                                                |              |
-| Số chỗ phải sửa trong code cũ                   | 33                                                                                                                      |              |
+| Số dòng                                         | +392 -52 (code cũ +220 -52)                                                                                             |              |
+| Số chỗ phải sửa                                 | 35                                                                                                                      |              |
 | Số vòng lặp retry                               | 2                                                                                                                       |              |
 | Định dạng dòng log nằm ở mấy class              | 3                                                                                                                       |              |
 | Thêm kênh mới cần log + retry tốn bao nhiêu chỗ | Viết lại vòng retry, `MAX_ATTEMPTS`, chế độ `down`, `setDown`, dòng log trong class mới; sửa `Main` và `ShopController` |              |
