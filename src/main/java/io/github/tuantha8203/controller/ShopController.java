@@ -205,6 +205,29 @@ public class ShopController {
             productService.resetStats();
             return "OK stats reset";
         }
+        // === CR11: LUẬT TRƯỚC CHECKOUT ===
+        if (parts[0].equals("shop") && parts[1].equals("maintenance")) {
+            orderService.setMaintenance(parts[2].equals("on"));
+            return "OK maintenance " + parts[2];
+        }
+        if (parts[0].equals("customer") && parts[1].equals("block")) {
+            customerService.block(parts[2]);
+            return "OK customer " + parts[2] + " blocked";
+        }
+        if (parts[0].equals("customer") && parts[1].equals("unblock")) {
+            customerService.unblock(parts[2]);
+            return "OK customer " + parts[2] + " unblocked";
+        }
+        if (parts[0].equals("product") && parts[1].equals("limit")) {
+            String sku = parts[2];
+            int limit = Integer.parseInt(parts[3]);
+            try {
+                productService.setLimit(sku, limit);
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+            return "OK product " + sku + " limit " + limit;
+        }
         return "ERROR UNKNOWN_COMMAND";
     }
 }

@@ -164,6 +164,20 @@ public class OrderRepository {
         }
     }
 
+    // CR11: số đơn chưa huỷ của khách, để biết đây có phải đơn đầu tiên không
+    public int countActiveByCustomer(String customer) {
+        String sql = "SELECT COUNT(*) FROM orders WHERE customer = ? AND status <> 'CANCELLED'";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, customer);
+            try (ResultSet row = statement.executeQuery()) {
+                row.next();
+                return row.getInt(1);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     public void updateStatus(long id, String status) {
         String sql = "UPDATE orders SET status = ? WHERE id = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {

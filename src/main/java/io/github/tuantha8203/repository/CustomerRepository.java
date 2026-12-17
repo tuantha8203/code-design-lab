@@ -41,4 +41,32 @@ public class CustomerRepository {
             throw new RuntimeException(e);
         }
     }
+
+    // CR11: khoá / mở khoá; khách chưa có dòng thì tạo mới với 0 điểm, có rồi thì giữ nguyên điểm
+    public void setBlocked(String name, boolean blocked) {
+        String sql = "INSERT INTO customers (name, points, blocked) VALUES (?, 0, ?) " + "ON CONFLICT (name) DO UPDATE SET blocked = EXCLUDED.blocked";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name);
+            statement.setBoolean(2, blocked);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    // CR11: khách chưa có dòng thì coi như không bị khoá
+    public boolean isBlocked(String name) {
+        String sql = "SELECT blocked FROM customers WHERE name = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name);
+            try (ResultSet row = statement.executeQuery()) {
+                if (!row.next()) {
+                    return false;
+                }
+                return row.getBoolean("blocked");
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
 }

@@ -796,10 +796,7 @@ class MainE2ETest {
         void logCheckout() {
             run("cart add alice SKU1 2");
             run("checkout alice");
-            assertEquals(String.join("\n",
-                    "PAY fakepay amount=330000 attempt=1 OK",
-                    "EMAIL confirm alice order=1 attempt=1 OK",
-                    "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
+            assertEquals(String.join("\n", "PAY fakepay amount=330000 attempt=1 OK", "EMAIL confirm alice order=1 attempt=1 OK", "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
         }
 
         @Test
@@ -807,13 +804,7 @@ class MainE2ETest {
             run("cart add alice SKU1 2");
             run("checkout alice");
             run("order cancel 1");
-            assertEquals(String.join("\n",
-                    "PAY fakepay amount=330000 attempt=1 OK",
-                    "EMAIL confirm alice order=1 attempt=1 OK",
-                    "SMS confirm alice order=1 attempt=1 OK",
-                    "REFUND fakepay amount=330000 attempt=1 OK",
-                    "EMAIL cancel alice order=1 attempt=1 OK",
-                    "SMS cancel alice order=1 attempt=1 OK"), run("log show"));
+            assertEquals(String.join("\n", "PAY fakepay amount=330000 attempt=1 OK", "EMAIL confirm alice order=1 attempt=1 OK", "SMS confirm alice order=1 attempt=1 OK", "REFUND fakepay amount=330000 attempt=1 OK", "EMAIL cancel alice order=1 attempt=1 OK", "SMS cancel alice order=1 attempt=1 OK"), run("log show"));
         }
 
         // ===== RETRY =====
@@ -823,12 +814,7 @@ class MainE2ETest {
             assertEquals("OK payment down 2", run("payment set down 2"));
             run("cart add alice SKU1 2");
             assertEquals("OK order 1 total=330000", run("checkout alice"));
-            assertEquals(String.join("\n",
-                    "PAY fakepay amount=330000 attempt=1 DOWN",
-                    "PAY fakepay amount=330000 attempt=2 DOWN",
-                    "PAY fakepay amount=330000 attempt=3 OK",
-                    "EMAIL confirm alice order=1 attempt=1 OK",
-                    "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
+            assertEquals(String.join("\n", "PAY fakepay amount=330000 attempt=1 DOWN", "PAY fakepay amount=330000 attempt=2 DOWN", "PAY fakepay amount=330000 attempt=3 OK", "EMAIL confirm alice order=1 attempt=1 OK", "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
         }
 
         @Test
@@ -836,10 +822,7 @@ class MainE2ETest {
             run("payment set down 3");
             run("cart add alice SKU1 2");
             assertEquals("ERROR PAYMENT_FAILED", run("checkout alice"));
-            assertEquals(String.join("\n",
-                    "PAY fakepay amount=330000 attempt=1 DOWN",
-                    "PAY fakepay amount=330000 attempt=2 DOWN",
-                    "PAY fakepay amount=330000 attempt=3 DOWN"), run("log show"));
+            assertEquals(String.join("\n", "PAY fakepay amount=330000 attempt=1 DOWN", "PAY fakepay amount=330000 attempt=2 DOWN", "PAY fakepay amount=330000 attempt=3 DOWN"), run("log show"));
             assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
             assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
         }
@@ -858,14 +841,7 @@ class MainE2ETest {
             run("checkout alice");
             run("payment set down 1");
             assertEquals("OK order 1 CANCELLED", run("order cancel 1"));
-            assertEquals(String.join("\n",
-                    "PAY fakepay amount=330000 attempt=1 OK",
-                    "EMAIL confirm alice order=1 attempt=1 OK",
-                    "SMS confirm alice order=1 attempt=1 OK",
-                    "REFUND fakepay amount=330000 attempt=1 DOWN",
-                    "REFUND fakepay amount=330000 attempt=2 OK",
-                    "EMAIL cancel alice order=1 attempt=1 OK",
-                    "SMS cancel alice order=1 attempt=1 OK"), run("log show"));
+            assertEquals(String.join("\n", "PAY fakepay amount=330000 attempt=1 OK", "EMAIL confirm alice order=1 attempt=1 OK", "SMS confirm alice order=1 attempt=1 OK", "REFUND fakepay amount=330000 attempt=1 DOWN", "REFUND fakepay amount=330000 attempt=2 OK", "EMAIL cancel alice order=1 attempt=1 OK", "SMS cancel alice order=1 attempt=1 OK"), run("log show"));
         }
 
         @Test
@@ -873,12 +849,7 @@ class MainE2ETest {
             assertEquals("OK sms down 5", run("sms set down 5"));
             run("cart add alice SKU1 1");
             assertEquals("OK order 1 total=180000", run("checkout alice"));
-            assertEquals(String.join("\n",
-                    "PAY fakepay amount=180000 attempt=1 OK",
-                    "EMAIL confirm alice order=1 attempt=1 OK",
-                    "SMS confirm alice order=1 attempt=1 DOWN",
-                    "SMS confirm alice order=1 attempt=2 DOWN",
-                    "SMS confirm alice order=1 attempt=3 DOWN"), run("log show"));
+            assertEquals(String.join("\n", "PAY fakepay amount=180000 attempt=1 OK", "EMAIL confirm alice order=1 attempt=1 OK", "SMS confirm alice order=1 attempt=1 DOWN", "SMS confirm alice order=1 attempt=2 DOWN", "SMS confirm alice order=1 attempt=3 DOWN"), run("log show"));
             assertEquals("order 1 alice PAID total=180000", run("order show 1"));
         }
 
@@ -888,11 +859,7 @@ class MainE2ETest {
             run("payment set down 1");
             run("cart add alice SKU1 1");
             assertEquals("OK order 1 total=180000", run("checkout alice"));
-            assertEquals(String.join("\n",
-                    "PAY quickpay amount=180000 attempt=1 DOWN",
-                    "PAY quickpay amount=180000 attempt=2 OK",
-                    "EMAIL confirm alice order=1 attempt=1 OK",
-                    "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
+            assertEquals(String.join("\n", "PAY quickpay amount=180000 attempt=1 DOWN", "PAY quickpay amount=180000 attempt=2 OK", "EMAIL confirm alice order=1 attempt=1 OK", "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
         }
 
         // ===== CACHE =====
@@ -941,10 +908,7 @@ class MainE2ETest {
         // JSON của một đơn 1 × SKU1, không mã, trả bằng fakepay
         // customer truyền vào phải là dạng ĐÃ escape theo JSON
         private String oneShirtJson(int id, String customer, String status) {
-            return "{\"id\":" + id + ",\"date\":\"" + TODAY + "\",\"customer\":\"" + customer + "\",\"status\":\"" + status + "\","
-                    + "\"subtotal\":150000,\"discount\":0,\"shipping\":30000,\"shippingMethod\":\"STANDARD\",\"total\":180000,"
-                    + "\"paymentGateway\":\"fakepay\",\"coupons\":[],"
-                    + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":1,\"unitPrice\":150000}]}";
+            return "{\"id\":" + id + ",\"date\":\"" + TODAY + "\",\"customer\":\"" + customer + "\",\"status\":\"" + status + "\"," + "\"subtotal\":150000,\"discount\":0,\"shipping\":30000,\"shippingMethod\":\"STANDARD\",\"total\":180000," + "\"paymentGateway\":\"fakepay\",\"coupons\":[]," + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":1,\"unitPrice\":150000}]}";
         }
 
         @Test
@@ -968,11 +932,7 @@ class MainE2ETest {
             run("cart add alice SKU1 2");
             assertEquals("OK order 1 total=650000", run("checkout alice SHIP SALE10"));
 
-            String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\","
-                    + "\"subtotal\":700000,\"discount\":50000,\"shipping\":0,\"shippingMethod\":\"STANDARD\",\"total\":650000,"
-                    + "\"paymentGateway\":\"fakepay\",\"coupons\":[\"SALE10\",\"SHIP\"],"
-                    + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":150000},"
-                    + "{\"sku\":\"SKU2\",\"quantity\":1,\"unitPrice\":400000}]}]";
+            String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\"," + "\"subtotal\":700000,\"discount\":50000,\"shipping\":0,\"shippingMethod\":\"STANDARD\",\"total\":650000," + "\"paymentGateway\":\"fakepay\",\"coupons\":[\"SALE10\",\"SHIP\"]," + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":150000}," + "{\"sku\":\"SKU2\",\"quantity\":1,\"unitPrice\":400000}]}]";
             assertEquals(expected, run("report export json"));
         }
 
@@ -983,8 +943,7 @@ class MainE2ETest {
             run("cart add bob SKU1 1");
             run("checkout bob");
             run("order cancel 1");
-            assertEquals("[" + oneShirtJson(1, "alice", "CANCELLED") + "," + oneShirtJson(2, "bob", "PAID") + "]",
-                    run("report export json"));
+            assertEquals("[" + oneShirtJson(1, "alice", "CANCELLED") + "," + oneShirtJson(2, "bob", "PAID") + "]", run("report export json"));
         }
 
         @Test
@@ -1002,9 +961,7 @@ class MainE2ETest {
             run("cart add bob SKU1 1");
             run("checkout bob");
             run("order cancel 1");
-            String expected = "order_id,date,customer,subtotal,discount,shipping,total,status\n"
-                    + "1," + TODAY + ",alice,150000,0,30000,180000,CANCELLED\n"
-                    + "2," + TODAY + ",bob,150000,0,30000,180000,PAID";
+            String expected = "order_id,date,customer,subtotal,discount,shipping,total,status\n" + "1," + TODAY + ",alice,150000,0,30000,180000,CANCELLED\n" + "2," + TODAY + ",bob,150000,0,30000,180000,PAID";
             assertEquals(expected, run("report export csv"));
         }
 
@@ -1015,9 +972,7 @@ class MainE2ETest {
             run("cart add a\"b SKU1 1");
             run("checkout a\"b");
             // x,y → "x,y"      a"b → "a""b"
-            String expected = "order_id,date,customer,subtotal,discount,shipping,total,status\n"
-                    + "1," + TODAY + ",\"x,y\",150000,0,30000,180000,PAID\n"
-                    + "2," + TODAY + ",\"a\"\"b\",150000,0,30000,180000,PAID";
+            String expected = "order_id,date,customer,subtotal,discount,shipping,total,status\n" + "1," + TODAY + ",\"x,y\",150000,0,30000,180000,PAID\n" + "2," + TODAY + ",\"a\"\"b\",150000,0,30000,180000,PAID";
             assertEquals(expected, run("report export csv"));
         }
 
@@ -1099,12 +1054,157 @@ class MainE2ETest {
             void orderRemembersMethod() {
                 run("cart shipping alice EXPRESS");
                 run("checkout alice");
-                String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\","
-                        + "\"subtotal\":300000,\"discount\":0,\"shipping\":50000,\"shippingMethod\":\"EXPRESS\",\"total\":350000,"
-                        + "\"paymentGateway\":\"fakepay\",\"coupons\":[],"
-                        + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":150000}]}]";
+                String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\"," + "\"subtotal\":300000,\"discount\":0,\"shipping\":50000,\"shippingMethod\":\"EXPRESS\",\"total\":350000," + "\"paymentGateway\":\"fakepay\",\"coupons\":[]," + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":150000}]}]";
                 assertEquals(expected, run("report export json"));
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("CR11: chuỗi kiểm tra trước checkout")
+    class Cr11CheckoutRules {
+
+        // ===== BẢO TRÌ =====
+
+        @Test
+        void maintenanceBlocksCheckout() {
+            run("cart add alice SKU1 1");
+            assertEquals("OK maintenance on", run("shop maintenance on"));
+            assertEquals("ERROR SHOP_CLOSED", run("checkout alice"));
+            // cart show là xem giá, không chạy luật mới
+            assertEquals(breakdown(150000, 0, 30000, 180000), run("cart show alice"));
+        }
+
+        @Test
+        void maintenanceOffAllowsCheckout() {
+            run("cart add alice SKU1 1");
+            run("shop maintenance on");
+            assertEquals("OK maintenance off", run("shop maintenance off"));
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+        }
+
+        // ===== KHÁCH BỊ KHOÁ =====
+
+        @Test
+        void blockedCustomerCannotCheckout() {
+            run("cart add alice SKU1 1");
+            assertEquals("OK customer alice blocked", run("customer block alice"));
+            assertEquals("ERROR CUSTOMER_BLOCKED", run("checkout alice"));
+            assertEquals("OK customer alice unblocked", run("customer unblock alice"));
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+        }
+
+        @Test
+        void blockCustomerWhoNeverBought() {
+            run("customer block bob");
+            run("cart add bob SKU1 1");
+            assertEquals("ERROR CUSTOMER_BLOCKED", run("checkout bob"));
+            assertEquals("points bob 0", run("points show bob"));
+        }
+
+        @Test
+        void blockedCustomerKeepsPoints() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");                 // 18 điểm
+            run("customer block alice");
+            assertEquals("points alice 18", run("points show alice"));
+            run("customer unblock alice");
+            assertEquals("points alice 18", run("points show alice"));
+        }
+
+        // ===== GIỚI HẠN SỐ LƯỢNG =====
+
+        @Test
+        void quantityLimitExceeded() {
+            assertEquals("OK product SKU1 limit 2", run("product limit SKU1 2"));
+            run("cart add alice SKU1 3");
+            assertEquals("ERROR QUANTITY_LIMIT_EXCEEDED", run("checkout alice"));
+            // đúng bằng giới hạn thì được
+            run("cart remove alice SKU1");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
+        }
+
+        @Test
+        void quantityLimitZeroMeansNone() {
+            run("product limit SKU1 2");
+            run("product limit SKU1 0");
+            run("cart add alice SKU1 3");
+            assertEquals("OK order 1 total=480000", run("checkout alice"));
+        }
+
+        @Test
+        void quantityLimitUnknownProduct() {
+            assertEquals("ERROR PRODUCT_NOT_FOUND", run("product limit NOPE 2"));
+        }
+
+        @Test
+        void quantityLimitSeenThroughCache() {
+            run("cart add alice SKU1 3");          // cart add đọc SKU1 → SKU1 nằm trong cache
+            run("product limit SKU1 2");           // phải xoá cache, nếu không checkout đọc bản cũ
+            assertEquals("ERROR QUANTITY_LIMIT_EXCEEDED", run("checkout alice"));
+        }
+
+        // ===== ĐƠN ĐẦU TIÊN =====
+
+        @Test
+        void firstOrderLimit() {
+            run("product add TV Tivi 1000000 10");
+            run("cart add alice TV 4");            // 4000000 + 30000
+            assertEquals("ERROR FIRST_ORDER_LIMIT", run("checkout alice"));
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
+        }
+
+        @Test
+        void firstOrderExactlyAtLimit() {
+            run("product add TV Tivi 1000000 10");
+            run("cart add alice TV 3");
+            run("cart shipping alice PICKUP");     // total đúng 3000000: không vượt
+            assertEquals("OK order 1 total=3000000", run("checkout alice"));
+        }
+
+        @Test
+        void secondOrderHasNoLimit() {
+            run("product add TV Tivi 1000000 10");
+            run("cart add alice SKU1 1");
+            run("checkout alice");                 // đơn 1
+            run("cart add alice TV 4");
+            assertEquals("OK order 2 total=4030000", run("checkout alice"));
+        }
+
+        @Test
+        void cancelledOrderDoesNotCount() {
+            run("product add TV Tivi 1000000 10");
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("order cancel 1");                 // đơn huỷ không tính
+            run("cart add alice TV 4");
+            assertEquals("ERROR FIRST_ORDER_LIMIT", run("checkout alice"));
+        }
+
+        // ===== THỨ TỰ =====
+
+        @Test
+        void checkOrderMaintenanceFirst() {
+            run("shop maintenance on");
+            assertEquals("ERROR SHOP_CLOSED", run("checkout alice"));   // giỏ rỗng
+        }
+
+        @Test
+        void checkOrderEmptyBeforeBlocked() {
+            run("customer block alice");
+            assertEquals("ERROR CART_EMPTY", run("checkout alice"));    // giỏ rỗng
+        }
+
+        @Test
+        void failedCheckDoesNotCallPayment() {
+            run("product add TV Tivi 1000000 10");
+            run("cart add alice TV 4");
+            run("checkout alice");                 // bị chặn ở luật cuối, ngay trước thanh toán
+            run("customer block bob");
+            run("cart add bob SKU1 1");
+            run("checkout bob");                   // bị chặn ở luật khoá
+            assertEquals("", run("log show"));
         }
     }
 }

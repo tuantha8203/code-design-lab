@@ -17,6 +17,10 @@ public class OrderService {
     private final EmailService emailService;
     private final SmsService smsService;
     private final CustomerRepository customerRepository;
+    // CR11: đơn đầu tiên không được vượt số tiền này
+    private static final long FIRST_ORDER_MAX_TOTAL = 3_000_000;
+    // CR11: bảo trì thì không ai checkout được; không cần giữ khi khởi động lại
+    private boolean maintenance = false;
 
     public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, CouponRepository couponRepository, PaymentService paymentService, EmailService emailService, SmsService smsService, CustomerRepository customerRepository) {
         this.orderRepository = orderRepository;
@@ -29,12 +33,24 @@ public class OrderService {
         this.customerRepository = customerRepository;
     }
 
+    // CR11
+    public void setMaintenance(boolean maintenance) {
+        this.maintenance = maintenance;
+    }
+
     // couponCodes có thể rỗng (không dùng mã), tối đa 1 mã giảm tiền + 1 mã ship
     public Order checkout(String customer, String[] couponCodes) {
+        // CR11 luật 1: bảo trì
+        checkShopOpen();
+
         List<CartItem> items = cartRepository.findByCustomer(customer);
         if (items.isEmpty()) {
             throw new RuntimeException("CART_EMPTY");
         }
+
+        // CR11 luật 3, 4: khách bị khoá, giới hạn số lượng (trước khi xét hết hàng)
+        checkNotBlocked(customer);
+        checkQuantityLimits(items);
 
         long subtotal = 0;
         int totalQuantity = 0; // CR10: EXPRESS tính phí theo tổng số lượng
@@ -127,6 +143,8 @@ public class OrderService {
             shipping = ShippingFee.applyFreeship(shippingMethod, shipping);
         }
         long total = subtotal - discount + shipping;
+        // CR11 luật 7: đơn đầu tiên (cần total nên phải đứng sau khi tính giá, trước thanh toán)
+        checkFirstOrderLimit(customer, total);
 
         // 4. thanh toán
         if (!paymentService.pay(total)) {
@@ -171,6 +189,37 @@ public class OrderService {
         }
 
         return order;
+    }
+
+    // CR11 luật 1
+    private void checkShopOpen() {
+        if (maintenance) {
+            throw new RuntimeException("SHOP_CLOSED");
+        }
+    }
+
+    // CR11 luật 3
+    private void checkNotBlocked(String customer) {
+        if (customerRepository.isBlocked(customer)) {
+            throw new RuntimeException("CUSTOMER_BLOCKED");
+        }
+    }
+
+    // CR11 luật 4: xét cả giỏ trước khi xét hết hàng
+    private void checkQuantityLimits(List<CartItem> items) {
+        for (CartItem item : items) {
+            Product product = productRepository.findBySku(item.getSku());
+            if (product.getMaxPerOrder() > 0 && item.getQuantity() > product.getMaxPerOrder()) {
+                throw new RuntimeException("QUANTITY_LIMIT_EXCEEDED");
+            }
+        }
+    }
+
+    // CR11 luật 7: khách chưa có đơn nào (không tính đơn huỷ) thì không được vượt FIRST_ORDER_MAX_TOTAL
+    private void checkFirstOrderLimit(String customer, long total) {
+        if (total > FIRST_ORDER_MAX_TOTAL && orderRepository.countActiveByCustomer(customer) == 0) {
+            throw new RuntimeException("FIRST_ORDER_LIMIT");
+        }
     }
 
     public void shipOrder(long id) {

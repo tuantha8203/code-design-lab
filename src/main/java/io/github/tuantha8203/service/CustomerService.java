@@ -18,4 +18,14 @@ public class CustomerService {
         }
         return customer.getPoints();
     }
+
+    // CR11
+    public void block(String name) {
+        customerRepository.setBlocked(name, true);
+    }
+
+    // CR11
+    public void unblock(String name) {
+        customerRepository.setBlocked(name, false);
+    }
 }

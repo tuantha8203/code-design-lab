@@ -19,6 +19,14 @@ public class ProductService {
         return this.productRepository.findBySku(sku);
     }
 
+    // CR11: giới hạn số lượng của một SKU trong một đơn; 0 = bỏ giới hạn
+    public void setLimit(String sku, int maxPerOrder) {
+        if (this.productRepository.findBySku(sku) == null) {
+            throw new RuntimeException("PRODUCT_NOT_FOUND");
+        }
+        this.productRepository.updateMaxPerOrder(sku, maxPerOrder);
+    }
+
     // CR8: số câu SELECT thật sự chạy vào bảng products
     public int productQueries() {
         return this.productRepository.getQueryCount();

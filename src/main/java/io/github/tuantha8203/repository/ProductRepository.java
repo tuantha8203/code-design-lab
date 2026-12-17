@@ -43,7 +43,8 @@ public class ProductRepository {
             return cached;
         }
 
-        String sql = "SELECT sku, name, price, stock FROM products WHERE sku = ?";
+        // CR11: đọc thêm max_per_order
+        String sql = "SELECT sku, name, price, stock, max_per_order FROM products WHERE sku = ?";
         queryCount++;
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, sku);
@@ -53,6 +54,7 @@ public class ProductRepository {
                     return null;
                 }
                 Product product = new Product(row.getString("sku"), row.getString("name"), row.getLong("price"), row.getInt("stock"));
+                product.setMaxPerOrder(row.getInt("max_per_order"));
                 cache.put(sku, product);
                 return product;
             }
@@ -78,6 +80,19 @@ public class ProductRepository {
         String sql = "UPDATE products SET stock = stock + ? WHERE sku = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, quantity);
+            statement.setString(2, sku);
+            statement.executeUpdate();
+            cache.remove(sku);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    // CR11: đặt giới hạn số lượng mỗi đơn; như mọi hàm ghi khác, phải xoá cache
+    public void updateMaxPerOrder(String sku, int maxPerOrder) {
+        String sql = "UPDATE products SET max_per_order = ? WHERE sku = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, maxPerOrder);
             statement.setString(2, sku);
             statement.executeUpdate();
             cache.remove(sku);
