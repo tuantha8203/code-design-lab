@@ -17,8 +17,9 @@ public class ShopController {
     private final PaymentService paymentService;
     private final SmsService smsService;
     private final CustomerService customerService;
+    private final CallLog callLog;
 
-    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, SmsService smsService, CustomerService customerService) {
+    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, SmsService smsService, CustomerService customerService, CallLog callLog) {
         this.productService = productService;
         this.cartService = cartService;
         this.couponService = couponService;
@@ -27,12 +28,19 @@ public class ShopController {
         this.paymentService = paymentService;
         this.smsService = smsService;
         this.customerService = customerService;
+        this.callLog = callLog;
     }
 
     public String handle(String command) {
         String[] parts = command.split(" ");
         // === PAYMENT ===
         if (parts[0].equals("payment") && parts[1].equals("set")) {
+            // CR8: payment set down <n>
+            if (parts[2].equals("down")) {
+                int count = Integer.parseInt(parts[3]);
+                paymentService.setDown(count);
+                return "OK payment down " + count;
+            }
             paymentService.setMode(parts[2]);
             return "OK payment " + parts[2];
         }
@@ -160,12 +168,29 @@ public class ShopController {
         }
         // === PAYMENT GATEWAY ===
         if (parts[0].equals("sms") && parts[1].equals("set")) {
+            // CR8: sms set down <n>
+            if (parts[2].equals("down")) {
+                int count = Integer.parseInt(parts[3]);
+                smsService.setDown(count);
+                return "OK sms down " + count;
+            }
             smsService.setMode(parts[2]);
             return "OK sms " + parts[2];
         }
         if (parts[0].equals("points") && parts[1].equals("show")) {
             String customer = parts[2];
             return "points " + customer + " " + customerService.getPoints(customer);
+        }
+        // === CR8: LOG, STATS ===
+        if (parts[0].equals("log") && parts[1].equals("show")) {
+            return callLog.show();
+        }
+        if (parts[0].equals("stats") && parts[1].equals("product-queries")) {
+            return "product-queries " + productService.productQueries();
+        }
+        if (parts[0].equals("stats") && parts[1].equals("reset")) {
+            productService.resetStats();
+            return "OK stats reset";
         }
         return "ERROR UNKNOWN_COMMAND";
     }

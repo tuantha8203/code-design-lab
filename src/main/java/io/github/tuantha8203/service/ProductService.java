@@ -18,4 +18,14 @@ public class ProductService {
     public Product getProduct(String sku) {
         return this.productRepository.findBySku(sku);
     }
+
+    // CR8: số câu SELECT thật sự chạy vào bảng products
+    public int productQueries() {
+        return this.productRepository.getQueryCount();
+    }
+
+    // CR8
+    public void resetStats() {
+        this.productRepository.resetQueryCount();
+    }
 }

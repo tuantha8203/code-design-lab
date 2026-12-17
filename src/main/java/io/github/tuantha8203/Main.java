@@ -20,17 +20,18 @@ public class Main {
         OrderRepository orderRepository = new OrderRepository(database);
         CustomerRepository customerRepository = new CustomerRepository(database);
 
-        PaymentService paymentService = new PaymentService(new QuickPayClient("shop"));
-        EmailService emailService = new EmailService();
+        CallLog callLog = new CallLog();
+        PaymentService paymentService = new PaymentService(new QuickPayClient("shop"), callLog);
+        EmailService emailService = new EmailService(callLog);
         ProductService productService = new ProductService(productRepository);
         CartService cartService = new CartService(cartRepository, productRepository, couponRepository, orderRepository);
         CouponService couponService = new CouponService(couponRepository);
-        SmsService smsService = new SmsService();
+        SmsService smsService = new SmsService(callLog);
         CustomerService customerService = new CustomerService(customerRepository);
         OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, couponRepository, paymentService, emailService, smsService, customerRepository);
         ReportService reportService = new ReportService(orderRepository);
 
-        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, smsService, customerService);
+        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, smsService, customerService, callLog);
     }
 
     static void main() {

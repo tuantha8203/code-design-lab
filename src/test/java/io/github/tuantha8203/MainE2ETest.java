@@ -780,5 +780,158 @@ class MainE2ETest {
             assertEquals("", run("report discounts"));
         }
     }
+
+    @Nested
+    @DisplayName("CR8: log, retry và cache")
+    class Cr8LogRetryCache {
+
+        // ===== LOG =====
+
+        @Test
+        void logEmptyAtStart() {
+            assertEquals("", run("log show"));
+        }
+
+        @Test
+        void logCheckout() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=330000 attempt=1 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
+        }
+
+        @Test
+        void logCancel() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            run("order cancel 1");
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=330000 attempt=1 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 OK",
+                    "REFUND fakepay amount=330000 attempt=1 OK",
+                    "EMAIL cancel alice order=1 attempt=1 OK",
+                    "SMS cancel alice order=1 attempt=1 OK"), run("log show"));
+        }
+
+        // ===== RETRY =====
+
+        @Test
+        void payRetrySucceeds() {
+            assertEquals("OK payment down 2", run("payment set down 2"));
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=330000 attempt=1 DOWN",
+                    "PAY fakepay amount=330000 attempt=2 DOWN",
+                    "PAY fakepay amount=330000 attempt=3 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
+        }
+
+        @Test
+        void payRetryGivesUp() {
+            run("payment set down 3");
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR PAYMENT_FAILED", run("checkout alice"));
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=330000 attempt=1 DOWN",
+                    "PAY fakepay amount=330000 attempt=2 DOWN",
+                    "PAY fakepay amount=330000 attempt=3 DOWN"), run("log show"));
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
+        }
+
+        @Test
+        void payDeclinedNoRetry() {
+            run("payment set fail");
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR PAYMENT_FAILED", run("checkout alice"));
+            assertEquals("PAY fakepay amount=330000 attempt=1 DECLINED", run("log show"));
+        }
+
+        @Test
+        void refundRetrySucceeds() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            run("payment set down 1");
+            assertEquals("OK order 1 CANCELLED", run("order cancel 1"));
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=330000 attempt=1 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 OK",
+                    "REFUND fakepay amount=330000 attempt=1 DOWN",
+                    "REFUND fakepay amount=330000 attempt=2 OK",
+                    "EMAIL cancel alice order=1 attempt=1 OK",
+                    "SMS cancel alice order=1 attempt=1 OK"), run("log show"));
+        }
+
+        @Test
+        void smsRetryGivesUp() {
+            assertEquals("OK sms down 5", run("sms set down 5"));
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=180000 attempt=1 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 DOWN",
+                    "SMS confirm alice order=1 attempt=2 DOWN",
+                    "SMS confirm alice order=1 attempt=3 DOWN"), run("log show"));
+            assertEquals("order 1 alice PAID total=180000", run("order show 1"));
+        }
+
+        @Test
+        void quickPayRetry() {
+            run("payment gateway quickpay");
+            run("payment set down 1");
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+            assertEquals(String.join("\n",
+                    "PAY quickpay amount=180000 attempt=1 DOWN",
+                    "PAY quickpay amount=180000 attempt=2 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
+        }
+
+        // ===== CACHE =====
+
+        @Test
+        void productShowReadsOnce() {
+            assertEquals("OK stats reset", run("stats reset"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("product-queries 1", run("stats product-queries"));
+        }
+
+        @Test
+        void checkoutReadsEachSkuOnce() {
+            run("stats reset");
+            run("cart add alice SKU1 2");
+            run("cart add alice SKU2 1");
+            run("cart show alice");
+            run("checkout alice");
+            assertEquals("product-queries 2", run("stats product-queries"));
+        }
+
+        @Test
+        void cacheSeesStockChange() {
+            run("cart add alice SKU1 2");
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            run("checkout alice");
+            assertEquals("SKU1 Ao-thun 150000 8", run("product show SKU1"));
+            run("order cancel 1");
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+        }
+
+        @Test
+        void cacheSeesNewProduct() {
+            assertEquals("ERROR PRODUCT_NOT_FOUND", run("product show NEW"));
+            assertEquals("OK product NEW", run("product add NEW Mu 50000 3"));
+            assertEquals("NEW Mu 50000 3", run("product show NEW"));
+        }
+    }
 }
 
