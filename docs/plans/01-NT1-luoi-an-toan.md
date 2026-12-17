@@ -154,5 +154,5 @@ Lần nào golden master không đỏ thì bổ sung kịch bản cho tới khi 
 
 ## Đánh dấu hoàn thành
 
-- [ ] Đạt dòng "Xong khi" ở trên
-- [ ] Hoàn thành file learning [`docs/learning/01-NT1-luoi-an-toan.md`](../learning/01-NT1-luoi-an-toan.md)
+- [x] Đạt dòng "Xong khi" ở trên
+- [x] Hoàn thành file learning [`docs/learning/01-NT1-luoi-an-toan.md`](../learning/01-NT1-luoi-an-toan.md)
