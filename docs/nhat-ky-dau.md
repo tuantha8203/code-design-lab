@@ -22,7 +22,38 @@ bao nhiêu chỗ, có dễ sót không.
 | [CR10](cr/10-CR10-nhieu-phuong-thuc-giao-hang.md)         | 7 file code + 2 file mới + 2 test →               | 19 →                                   | 1 bug khi sửa JSON (test bắt được); 8 unit test CR4 hỏng →  | Switch Statements, Shotgun Surgery, Long Parameter List, Duplicated Code, Refused Bequest               |
 | [CR11](cr/11-CR11-chuoi-kiem-tra-truoc-checkout.md)       | 8 file code + 1 migration + 1 test →              | 23 →                                   | 0 bug; `checkout` lên 151 dòng →                            | Long Method, Divergent Change, Shotgun Surgery, Duplicated Code                                         |
 | [CR12](cr/12-CR12-rest-api.md)                            | 2 file code + 2 file mới + 1 test mới →           | 7 →                                    | 0 bug; keo dòng lệnh / API 2 bản →                          | Duplicated Code, Primitive Obsession, Switch Statements, Large Class                                    |
-| CR13                                                      |                                                   |                                        |                                                             |                                                                                                         |
+| [CR13](cr/13-CR13-doi-gia-hang-loat-va-hoan-tac.md)       | 3 file code + 1 file mới + 1 test →               | 6 →                                    | 0 bug; undo chỉ biết giá →                                  | Large Class, Long Parameter List, Duplicated Code, Switch Statements                                    |
+
+## Tổng kết bản thô (13 CR)
+
+| Chỉ số                             | Giá trị                                                                                                                                                       |
+|------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Tổng số chỗ phải sửa trong code cũ | 163                                                                                                                                                           |
+| CR tốn nhiều chỗ nhất              | CR8 (33), CR11 (23), CR7 (21), CR10 (19), CR3 (16)                                                                                                            |
+| Bug                                | 3: CR1 lệch `cart show` / `checkout`; CR7 bug cũ `ship` / `complete` không kiểm tra trạng thái; CR10 gõ tay làm mất key JSON (test bắt được trước khi commit) |
+| Số test                            | 31 → 167                                                                                                                                                      |
+
+**Smell xuất hiện nhiều nhất** (số CR có smell đó, trên 13):
+
+| Smell                                                                             | Số CR      |
+|-----------------------------------------------------------------------------------|------------|
+| Duplicated Code                                                                   | 11         |
+| Shotgun Surgery                                                                   | 8          |
+| Primitive Obsession                                                               | 8          |
+| Switch Statements                                                                 | 6          |
+| Divergent Change                                                                  | 6          |
+| Long Method, Long Parameter List                                                  | 3 mỗi loại |
+| Refused Bequest, Inappropriate Intimacy, Large Class                              | 2 mỗi loại |
+| Hidden Dependency, Alternative Classes with Different Interfaces, Temporary Field | 1 mỗi loại |
+
+**Những thứ code bản thô bắt người viết phải tự nhớ:**
+
+- Luật mã giảm giá có 2 bản (`cart show`, `checkout`) từ CR1 đến cuối.
+- 6 truy vấn phải tự lọc `status <> 'CANCELLED'` (CR7, CR11).
+- 5 hàm ghi của `ProductRepository` phải tự xoá cache (CR8, CR11, CR13).
+- 3 nơi phải biết ý nghĩa các vị trí của `long[]` trả về từ `showCart` (CR12).
+- `cancelOrder` phải đảo ngược đúng mọi việc `checkout` làm (CR7).
+- Class giả trong unit test CR4 phải theo mọi hàm mới của repository mà `showCart` gọi (CR10).
 
 ## Chi tiết từng CR
 
@@ -41,3 +72,4 @@ chỗ phải sửa, kết quả trên bản thô và sau refactor.
 - [CR10 — Nhiều phương thức giao hàng](cr/10-CR10-nhieu-phuong-thuc-giao-hang.md)
 - [CR11 — Chuỗi kiểm tra trước checkout](cr/11-CR11-chuoi-kiem-tra-truoc-checkout.md)
 - [CR12 — REST API song song với dòng lệnh](cr/12-CR12-rest-api.md)
+- [CR13 — Đổi giá hàng loạt và hoàn tác](cr/13-CR13-doi-gia-hang-loat-va-hoan-tac.md)
