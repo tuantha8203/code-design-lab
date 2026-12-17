@@ -130,7 +130,7 @@ public class OrderService {
         }
 
         // 5. lưu đơn
-        Order order = new Order(0, customer, "PAID", null, subtotal, discount, shipping, total, LocalDate.now());
+        Order order = new Order(0, customer, "PAID", null, subtotal, discount, shipping, total, LocalDate.now(), paymentService.getGateway());
         long orderId = orderRepository.insert(order);
         order.setId(orderId);
 
@@ -174,6 +174,10 @@ public class OrderService {
         if (order == null) {
             throw new RuntimeException("ORDER_NOT_FOUND");
         }
+        // CR7: chỉ giao được đơn đã thanh toán
+        if (!order.getStatus().equals("PAID")) {
+            throw new RuntimeException("INVALID_STATUS");
+        }
         orderRepository.updateStatus(id, "SHIPPING");
     }
 
@@ -182,7 +186,51 @@ public class OrderService {
         if (order == null) {
             throw new RuntimeException("ORDER_NOT_FOUND");
         }
+        // CR7: chỉ hoàn tất được đơn đang giao
+        if (!order.getStatus().equals("SHIPPING")) {
+            throw new RuntimeException("INVALID_STATUS");
+        }
         orderRepository.updateStatus(id, "COMPLETED");
+    }
+
+    // CR7: huỷ đơn chưa giao, trả lại mọi thứ checkout đã lấy
+    public void cancelOrder(long id) {
+        Order order = orderRepository.findById(id);
+        if (order == null) {
+            throw new RuntimeException("ORDER_NOT_FOUND");
+        }
+        if (!order.getStatus().equals("PAID")) {
+            throw new RuntimeException("INVALID_STATUS");
+        }
+
+        // 1. hoàn tiền TRƯỚC mọi thay đổi trong database: lỗi ở đây thì chưa có gì thay đổi
+        if (!paymentService.refund(order.getPaymentGateway(), order.getTotal())) {
+            throw new RuntimeException("REFUND_FAILED");
+        }
+
+        // 2. đổi trạng thái NGAY sau khi hoàn tiền: nếu bước sau lỗi, đơn không còn PAID,
+        //    nên không bao giờ bị hoàn tiền lần hai
+        orderRepository.updateStatus(id, "CANCELLED");
+
+        // 3. cộng lại kho
+        for (OrderLine line : orderRepository.findLines(id)) {
+            productRepository.increaseStock(line.getSku(), line.getQuantity());
+        }
+
+        // 4. trừ lại đúng số điểm đã cộng lúc checkout
+        customerRepository.addPoints(order.getCustomer(), -(order.getTotal() / 10000));
+
+        // 5. thông báo: lỗi chỉ ghi log, giống checkout
+        try {
+            emailService.sendOrderCancellation(order.getCustomer(), id, order.getTotal());
+        } catch (RuntimeException e) {
+            System.err.println("[LOG] gửi email huỷ thất bại cho đơn #" + id + ": " + e.getMessage());
+        }
+        try {
+            smsService.sendOrderCancellation(order.getCustomer(), id, order.getTotal());
+        } catch (RuntimeException e) {
+            System.err.println("[LOG] gửi SMS huỷ thất bại cho đơn #" + id + ": " + e.getMessage());
+        }
     }
 
     public Order getOrder(long id) {

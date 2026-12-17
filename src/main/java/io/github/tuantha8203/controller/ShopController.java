@@ -136,6 +136,15 @@ public class ShopController {
             }
             return "OK order " + id + " COMPLETED";
         }
+        if (parts[0].equals("order") && parts[1].equals("cancel")) {
+            long id = Long.parseLong(parts[2]);
+            try {
+                orderService.cancelOrder(id);
+            } catch (RuntimeException e) {
+                return "ERROR " + e.getMessage();
+            }
+            return "OK order " + id + " CANCELLED";
+        }
         // === REPORT ===
         if (parts[0].equals("report") && parts[1].equals("revenue")) {
             return reportService.revenue(LocalDate.parse(parts[2]));

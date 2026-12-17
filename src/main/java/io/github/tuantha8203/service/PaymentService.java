@@ -64,4 +64,27 @@ public class PaymentService {
         }
         return Math.random() < 0.5;
     }
+
+    // CR7: hoàn tiền qua đúng cổng đã thu tiền đơn (không phải cổng đang chọn)
+    // trả về true nếu hoàn tiền thành công
+    public boolean refund(String orderGateway, long amount) {
+        // đơn 0đ: lúc thu không gọi cổng, lúc hoàn cũng không gọi
+        if (amount == 0) {
+            return true;
+        }
+
+        if (orderGateway.equals("quickpay")) {
+            // SDK QuickPay chỉ có charge, không có hàm hoàn tiền
+            throw new RuntimeException("REFUND_NOT_SUPPORTED");
+        }
+
+        // fakepay
+        if (mode.equals("ok")) {
+            return true;
+        }
+        if (mode.equals("fail")) {
+            return false;
+        }
+        return Math.random() < 0.5;
+    }
 }

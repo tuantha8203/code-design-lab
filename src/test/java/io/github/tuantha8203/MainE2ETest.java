@@ -638,5 +638,147 @@ class MainE2ETest {
             assertEquals("points carol 0", run("points show carol"));
         }
     }
+
+    @Nested
+    @DisplayName("CR7: huỷ đơn và hoàn tiền")
+    class Cr7CancelOrder {
+
+        @Test
+        void cancelPaidOrder() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            assertEquals("OK order 1 CANCELLED", run("order cancel 1"));
+            assertEquals("order 1 alice CANCELLED total=180000", run("order show 1"));
+        }
+
+        @Test
+        void cancelUnknownOrder() {
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order cancel 99"));
+        }
+
+        @Test
+        void cannotCancelShipping() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("order ship 1");
+            assertEquals("ERROR INVALID_STATUS", run("order cancel 1"));
+            assertEquals("order 1 alice SHIPPING total=180000", run("order show 1"));
+        }
+
+        @Test
+        void cannotCancelTwice() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("order cancel 1");
+            assertEquals("ERROR INVALID_STATUS", run("order cancel 1"));
+        }
+
+        @Test
+        void cannotShipCancelled() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("order cancel 1");
+            assertEquals("ERROR INVALID_STATUS", run("order ship 1"));
+            assertEquals("order 1 alice CANCELLED total=180000", run("order show 1"));
+        }
+
+        @Test
+        void cannotShipTwice() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("order ship 1");
+            assertEquals("ERROR INVALID_STATUS", run("order ship 1"));
+        }
+
+        @Test
+        void cannotCompletePaidOrder() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            assertEquals("ERROR INVALID_STATUS", run("order complete 1"));
+            assertEquals("order 1 alice PAID total=180000", run("order show 1"));
+        }
+
+        @Test
+        void cancelRestoresStock() {
+            run("cart add alice SKU1 2");
+            run("cart add alice SKU2 1");
+            run("checkout alice");
+            assertEquals("SKU1 Ao-thun 150000 8", run("product show SKU1"));
+            assertEquals("SKU2 Quan-jean 400000 4", run("product show SKU2"));
+
+            run("order cancel 1");
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("SKU2 Quan-jean 400000 5", run("product show SKU2"));
+        }
+
+        @Test
+        void cancelRemovesPoints() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");                 // đơn 1: 330000 → 33 điểm
+            run("cart add alice SKU1 1");
+            run("checkout alice");                 // đơn 2: 180000 → 18 điểm
+            assertEquals("points alice 51", run("points show alice"));
+
+            run("order cancel 1");
+            assertEquals("points alice 18", run("points show alice"));
+        }
+
+        @Test
+        void cancelFreesCoupon() {
+            // mã chỉ dùng được 1 lượt trên toàn hệ thống
+            run("coupon add ONE FIXED 20000 0 " + FUTURE + " 0 1");
+
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 1 total=160000", run("checkout alice ONE"));
+            run("order cancel 1");
+
+            // lượt được trả lại: khách khác dùng được
+            run("cart add bob SKU1 1");
+            assertEquals("OK order 2 total=160000", run("checkout bob ONE"));
+            run("order cancel 2");
+
+            // alice dùng lại được mã mình đã dùng ở đơn đã huỷ
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 3 total=160000", run("checkout alice ONE"));
+        }
+
+        @Test
+        void refundFailChangesNothing() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            run("payment set fail");
+            assertEquals("ERROR REFUND_FAILED", run("order cancel 1"));
+            assertEquals("order 1 alice PAID total=330000", run("order show 1"));
+            assertEquals("SKU1 Ao-thun 150000 8", run("product show SKU1"));
+            assertEquals("points alice 33", run("points show alice"));
+        }
+
+        @Test
+        void quickPayOrderCannotBeCancelled() {
+            run("payment gateway quickpay");
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+
+            // đổi cổng sau khi mua: hoàn tiền vẫn phải đi theo cổng của đơn
+            run("payment gateway fakepay");
+            assertEquals("ERROR REFUND_NOT_SUPPORTED", run("order cancel 1"));
+            assertEquals("order 1 alice PAID total=180000", run("order show 1"));
+            assertEquals("SKU1 Ao-thun 150000 9", run("product show SKU1"));
+        }
+
+        @Test
+        void reportsExcludeCancelled() {
+            addSale10();
+            run("cart add alice SKU1 2");
+            run("checkout alice SALE10");          // đơn 1: 300000, giảm 30000
+            run("cart add bob SKU2 1");
+            run("checkout bob");                   // đơn 2: 430000
+            run("order cancel 1");
+
+            assertEquals("revenue " + TODAY + " orders=1 total=430000", run("report revenue " + TODAY));
+            assertEquals("SKU2 qty=1", run("report top-products 5"));
+            assertEquals("", run("report discounts"));
+        }
+    }
 }
 

@@ -53,4 +53,16 @@ public class ProductRepository {
             throw new RuntimeException(e);
         }
     }
+
+    // CR7: cộng lại kho khi huỷ đơn
+    public void increaseStock(String sku, int quantity) {
+        String sql = "UPDATE products SET stock = stock + ? WHERE sku = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, quantity);
+            statement.setString(2, sku);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
 }

@@ -20,8 +20,9 @@ public class OrderRepository {
     }
 
     // trả về id do database sinh ra
+    // CR7: lưu thêm cổng đã thu tiền
     public long insert(Order order) {
-        String sql = "INSERT INTO orders (customer, status, coupon_code, subtotal, discount, shipping, total, created_on) " + "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
+        String sql = "INSERT INTO orders (customer, status, coupon_code, subtotal, discount, shipping, total, created_on, payment_gateway) " + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, order.getCustomer());
             statement.setString(2, order.getStatus());
@@ -31,6 +32,7 @@ public class OrderRepository {
             statement.setLong(6, order.getShipping());
             statement.setLong(7, order.getTotal());
             statement.setObject(8, order.getCreatedOn());
+            statement.setString(9, order.getPaymentGateway());
             try (ResultSet row = statement.executeQuery()) {
                 row.next();
                 return row.getLong("id");
@@ -53,10 +55,26 @@ public class OrderRepository {
         }
     }
 
+    // CR7: lấy các dòng hàng của đơn để cộng lại kho khi huỷ
+    public List<OrderLine> findLines(long orderId) {
+        String sql = "SELECT order_id, sku, quantity, unit_price FROM order_lines WHERE order_id = ?";
+        List<OrderLine> lines = new ArrayList<>();
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, orderId);
+            try (ResultSet row = statement.executeQuery()) {
+                while (row.next()) {
+                    lines.add(new OrderLine(row.getLong("order_id"), row.getString("sku"), row.getInt("quantity"), row.getLong("unit_price")));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return lines;
+    }
+
     public void insertCoupon(long orderId, String couponCode, long discount) {
         String sql = "INSERT INTO order_coupons (order_id, coupon_code, discount) VALUES (?, ?, ?)";
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, orderId);
             statement.setString(2, couponCode);
             statement.setLong(3, discount);
@@ -66,15 +84,16 @@ public class OrderRepository {
         }
     }
 
+    // CR7: đọc thêm cổng đã thu tiền
     public Order findById(long id) {
-        String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on " + "FROM orders WHERE id = ?";
+        String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on, payment_gateway " + "FROM orders WHERE id = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, id);
             try (ResultSet row = statement.executeQuery()) {
                 if (!row.next()) {
                     return null;
                 }
-                return new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), row.getString("coupon_code"), row.getLong("subtotal"), row.getLong("discount"), row.getLong("shipping"), row.getLong("total"), row.getObject("created_on", LocalDate.class));
+                return new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), row.getString("coupon_code"), row.getLong("subtotal"), row.getLong("discount"), row.getLong("shipping"), row.getLong("total"), row.getObject("created_on", LocalDate.class), row.getString("payment_gateway"));
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
@@ -82,8 +101,9 @@ public class OrderRepository {
     }
 
     // Đếm số lượng mã giảm đã sử dụng
+    // CR7: không tính đơn đã huỷ (mã được trả lại)
     public int countByCoupon(String couponCode) {
-        String sql = "SELECT COUNT(*) FROM order_coupons WHERE coupon_code = ?";
+        String sql = "SELECT COUNT(*) FROM order_coupons oc " + "JOIN orders o ON o.id = oc.order_id " + "WHERE oc.coupon_code = ? AND o.status <> 'CANCELLED'";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, couponCode);
             try (ResultSet row = statement.executeQuery()) {
@@ -96,10 +116,9 @@ public class OrderRepository {
     }
 
     // Kiểm tra xem là customer này đã sài coupon này hay chưa. Bằng cách đếm nếu > 0 thì sài rồi
+    // CR7: không tính đơn đã huỷ
     public int countByCustomerAndCoupon(String customer, String couponCode) {
-        String sql = "SELECT COUNT(*) FROM order_coupons oc "
-                + "JOIN orders o ON o.id = oc.order_id "
-                + "WHERE o.customer = ? AND oc.coupon_code = ?";
+        String sql = "SELECT COUNT(*) FROM order_coupons oc " + "JOIN orders o ON o.id = oc.order_id " + "WHERE o.customer = ? AND oc.coupon_code = ? AND o.status <> 'CANCELLED'";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, customer);
             statement.setString(2, couponCode);
@@ -124,8 +143,9 @@ public class OrderRepository {
     }
 
     // trả về {số đơn, tổng tiền}
+    // CR7: không tính đơn đã huỷ
     public long[] sumRevenueOn(LocalDate date) {
-        String sql = "SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orders WHERE created_on = ?";
+        String sql = "SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orders WHERE created_on = ? AND status <> 'CANCELLED'";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setObject(1, date);
             try (ResultSet row = statement.executeQuery()) {
@@ -138,12 +158,11 @@ public class OrderRepository {
     }
 
     // mỗi phần tử là {sku, tổng số lượng}
+    // CR7: không tính đơn đã huỷ
     public List<String[]> topProducts(int limit) {
-        String sql = "SELECT sku, SUM(quantity) AS qty FROM order_lines "
-                + "GROUP BY sku ORDER BY qty DESC, sku LIMIT ?";
+        String sql = "SELECT ol.sku, SUM(ol.quantity) AS qty FROM order_lines ol " + "JOIN orders o ON o.id = ol.order_id " + "WHERE o.status <> 'CANCELLED' " + "GROUP BY ol.sku ORDER BY qty DESC, ol.sku LIMIT ?";
         List<String[]> rows = new ArrayList<>();
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, limit);
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
@@ -157,19 +176,14 @@ public class OrderRepository {
     }
 
     // mỗi phần tử là {mã, số lượt, tổng tiền giảm}
+    // CR7: không tính đơn đã huỷ
     public List<String[]> discountsByCoupon() {
-        String sql = "SELECT coupon_code, COUNT(*) AS uses, SUM(discount) AS total_discount "
-                + "FROM order_coupons "
-                + "GROUP BY coupon_code ORDER BY coupon_code";
+        String sql = "SELECT oc.coupon_code, COUNT(*) AS uses, SUM(oc.discount) AS total_discount " + "FROM order_coupons oc " + "JOIN orders o ON o.id = oc.order_id " + "WHERE o.status <> 'CANCELLED' " + "GROUP BY oc.coupon_code ORDER BY oc.coupon_code";
         List<String[]> rows = new ArrayList<>();
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
-                    rows.add(new String[]{
-                            row.getString("coupon_code"),
-                            String.valueOf(row.getLong("uses")),
-                            String.valueOf(row.getLong("total_discount"))});
+                    rows.add(new String[]{row.getString("coupon_code"), String.valueOf(row.getLong("uses")), String.valueOf(row.getLong("total_discount"))});
                 }
             }
         } catch (SQLException e) {
@@ -178,24 +192,14 @@ public class OrderRepository {
         return rows;
     }
 
+    // CR7: đọc thêm cổng đã thu tiền
     public List<Order> findAll() {
-        String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on "
-                + "FROM orders ORDER BY id";
+        String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on, payment_gateway " + "FROM orders ORDER BY id";
         List<Order> orders = new ArrayList<>();
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
-                    orders.add(new Order(
-                            row.getLong("id"),
-                            row.getString("customer"),
-                            row.getString("status"),
-                            row.getString("coupon_code"),
-                            row.getLong("subtotal"),
-                            row.getLong("discount"),
-                            row.getLong("shipping"),
-                            row.getLong("total"),
-                            row.getObject("created_on", LocalDate.class)));
+                    orders.add(new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), row.getString("coupon_code"), row.getLong("subtotal"), row.getLong("discount"), row.getLong("shipping"), row.getLong("total"), row.getObject("created_on", LocalDate.class), row.getString("payment_gateway")));
                 }
             }
         } catch (SQLException e) {
