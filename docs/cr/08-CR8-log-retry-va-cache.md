@@ -326,12 +326,17 @@ Date:   Thu Dec 17 14:23:53 2026 +0700
 
 ## Sau refactor
 
-| Chỉ số                                          | Bản thô                                                                                                                 | Sau refactor |
-|-------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|--------------|
-| Số file                                         | 9                                                                                                                       |              |
-| Số dòng                                         | +392 -52 (code cũ +220 -52)                                                                                             |              |
-| Số chỗ phải sửa                                 | 35                                                                                                                      |              |
-| Số vòng lặp retry                               | 2                                                                                                                       |              |
-| Định dạng dòng log nằm ở mấy class              | 3                                                                                                                       |              |
-| Thêm kênh mới cần log + retry tốn bao nhiêu chỗ | Viết lại vòng retry, `MAX_ATTEMPTS`, chế độ `down`, `setDown`, dòng log trong class mới; sửa `Main` và `ShopController` |              |
-| Bug / rủi ro                                    | 0 bug; retry và log lặp ở 2–3 class                                                                                     |              |
+Làm lại ở plan P5. **Phạm vi nhỏ hơn bản thô:** nhánh này chưa có SMS (CR6) và hoàn tiền (CR7), nên chỉ có log `PAY`, `EMAIL`, thử
+lại khi thanh toán, và cache. Vì vậy đừng so trực tiếp số dòng. Số liệu tính sau bước đổi `boolean` thành `PaymentResult`.
+
+| Chỉ số                                          | Bản thô (có cả SMS và hoàn tiền)                                                                                        | Sau refactor                                                                     |
+|-------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| Số file                                         | 9                                                                                                                       | 13: 3 code cũ + 7 class mới + 3 test                                             |
+| Số dòng                                         | +392 -52 (code cũ +220 -52)                                                                                             | +567 -7 (code cũ +47 -6)                                                         |
+| Số chỗ phải sửa                                 | 35                                                                                                                      | 11 đoạn (`git diff -U0`) trong `Main`, `ShopController`, `PaymentSimulator`      |
+| Số vòng lặp retry                               | 2                                                                                                                       | 1, bọc được mọi cổng                                                             |
+| Định dạng dòng log nằm ở mấy class              | 3                                                                                                                       | 2: `LoggingPaymentGateway`, `LoggingNotifier`                                    |
+| Cổng và `JdbcProductRepository` có phải sửa     | Có                                                                                                                      | Không                                                                            |
+| Thêm kênh mới cần log + retry tốn bao nhiêu chỗ | Viết lại vòng retry, `MAX_ATTEMPTS`, chế độ `down`, `setDown`, dòng log trong class mới; sửa `Main` và `ShopController` | Cổng thanh toán: bọc thêm ở `Main`. SMS: vẫn phải viết lớp thử lại cho `Notifier` |
+| Đọc `products` khi 2 `cart add`, `cart show`, `checkout` | 8 → 2                                                                                                          | 10 → 2 (nhiều hơn 8 vì có thêm luật của CR11)                                    |
+| Bug / rủi ro                                    | 0 bug; retry và log lặp ở 2–3 class                                                                                     | 0 bug; thứ tự bọc sai thì compiler không báo, chỉ test bắt được                  |
