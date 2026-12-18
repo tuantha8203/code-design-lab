@@ -217,12 +217,19 @@ Commit `f9a71e1` (`cr4: unit tests for cart pricing without database`). Lệnh: 
 
 ## Sau refactor
 
-| Chỉ số                             | Bản thô                                                           | Sau refactor |
-|------------------------------------|-------------------------------------------------------------------|--------------|
-| Số file                            | 2                                                                 |              |
-| Số dòng                            | +210 -3 (code cũ +6 -3)                                           |              |
-| Số chỗ phải sửa      | 3                                                                 |              |
-| Dòng chuẩn bị trong test           | Khoảng 90                                                         |              |
-| Số thứ phải làm giả                | 5 (6 method bị override)                                          |              |
-| Có unit test được `checkout` không | Không                                                             |              |
-| Bug / rủi ro                       | 0 bug; `checkout` không có unit test; class giả dễ thiếu override |              |
+Làm lại trên nhánh `refactor`, sau khi S5 đã tách interface và đưa `Clock` vào. Số liệu chỉ tính riêng CR4. Trường hợp 5,
+6, 7 chưa làm, vì nhánh này chưa có mã `BUY2GET1` và `FREESHIP` (CR1) và chưa áp được hai mã (CR3).
+
+| Chỉ số                             | Bản thô                       | Sau refactor                                                     |
+|------------------------------------|-------------------------------|------------------------------------------------------------------|
+| Số file                            | 2                             | 7, đều là file test mới                                          |
+| Số dòng                            | +210 -3 (code cũ +6 -3)       | +423 (code cũ 0)                                                 |
+| Số chỗ phải sửa                    | 3                             | 0 trong code chính; 7 file test mới                              |
+| Dòng chuẩn bị trong test           | Khoảng 90                     | 197 dòng class giả, dùng chung cho mọi test                      |
+| Số thứ phải làm giả                | 5 (6 method bị override)      | Tính giá: 2. `checkout`: 5                                       |
+| Có unit test được `checkout` không | Không                         | Có (4 test)                                                      |
+| Bug / rủi ro                       | 0 bug; `checkout` không có unit test; class giả dễ thiếu override | 0 bug; class giả thiếu method thì không biên dịch được; bản in-memory có thể cư xử khác bản JDBC |
+
+Chạy khi đã tắt Docker: `PricingServiceTest` 10 test, `OrderServiceCheckoutTest` 4 test, mỗi class khoảng 0,01 giây.
+
+Class giả dài hơn bản thô, vì `OrderRepository` có 10 method mà phần tính giá chỉ cần 2. Đó là việc của S4.
