@@ -5,6 +5,7 @@ import io.github.tuantha8203.fake.InMemoryCouponRepository;
 import io.github.tuantha8203.fake.InMemoryOrderRepository;
 import io.github.tuantha8203.fake.InMemoryProductRepository;
 import io.github.tuantha8203.fake.RecordingNotifier;
+import io.github.tuantha8203.fake.RecordingPaymentGateway;
 import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.ExpressShipping;
 import io.github.tuantha8203.model.Money;
@@ -41,14 +42,8 @@ class OrderServiceCheckoutTest {
     private final InMemoryProductRepository products = new InMemoryProductRepository();
     private final InMemoryCartRepository carts = new InMemoryCartRepository();
     private final InMemoryOrderRepository orders = new InMemoryOrderRepository();
-    private int paymentCalls = 0;
-    private final PaymentService payment = new PaymentService() {
-        @Override
-        public boolean pay(Money amount) {
-            paymentCalls++;
-            return super.pay(amount);
-        }
-    };
+    private final RecordingPaymentGateway gateway = new RecordingPaymentGateway("test");
+    private final PaymentService payment = new PaymentService(List.of(gateway));
     private final RecordingNotifier notifier = new RecordingNotifier();
     private final PricingService pricing = new PricingService(new InMemoryCouponRepository(), orders, CLOCK);
     private final CheckoutRules rules = new CheckoutRules(List.of(new CartNotEmptyRule(), new InStockRule(products)), List.of());
@@ -56,7 +51,6 @@ class OrderServiceCheckoutTest {
 
     @BeforeEach
     void setUp() {
-        payment.setMode("ok");
         products.insert(new Product("SKU1", "Ao-thun", new Money(150000), 10));
     }
 
@@ -73,6 +67,7 @@ class OrderServiceCheckoutTest {
 
         assertEquals(1, order.id());
         assertEquals(new Money(330000), order.price().total());
+        assertEquals(List.of(new Money(330000)), gateway.charged);
         assertEquals(TODAY, order.createdOn());
         assertEquals(List.of(new OrderLine("SKU1", new Quantity(2), new Money(150000))), order.lines());
         assertEquals(order, orders.findById(1).orElseThrow());
@@ -85,7 +80,7 @@ class OrderServiceCheckoutTest {
     @DisplayName("Thanh toán thất bại: không có gì thay đổi, không gửi thông báo")
     void paymentFailed() {
         carts.addQuantity("alice", "SKU1", new Quantity(2));
-        payment.setMode("fail");
+        gateway.accepts = false;
 
         assertCheckoutFails(ErrorCode.PAYMENT_FAILED);
 
@@ -111,7 +106,7 @@ class OrderServiceCheckoutTest {
             assertThrows(ShopException.class, () -> blocked.checkout("alice", List.of()));
         }
 
-        assertEquals(0, paymentCalls);
+        assertEquals(List.of(), gateway.charged);
         assertEquals(List.of(), orders.findAll());
         assertEquals(1, carts.findByCustomer("alice").size());
     }

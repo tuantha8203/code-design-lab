@@ -26,16 +26,18 @@ public class ShopController {
     private final OrderService orderService;
     private final ReportService reportService;
     private final PaymentService paymentService;
+    private final PaymentSimulator paymentSimulator;
     private final CustomerService customerService;
     private final ShopStatus shopStatus;
 
-    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, CustomerService customerService, ShopStatus shopStatus) {
+    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, PaymentSimulator paymentSimulator, CustomerService customerService, ShopStatus shopStatus) {
         this.productService = productService;
         this.cartService = cartService;
         this.couponService = couponService;
         this.orderService = orderService;
         this.reportService = reportService;
         this.paymentService = paymentService;
+        this.paymentSimulator = paymentSimulator;
         this.customerService = customerService;
         this.shopStatus = shopStatus;
     }
@@ -57,8 +59,12 @@ public class ShopController {
         String[] parts = command.split(" ");
         // === PAYMENT ===
         if (parts[0].equals("payment") && parts[1].equals("set")) {
-            paymentService.setMode(parts[2]);
+            paymentSimulator.setMode(parts[2]);
             return "OK payment " + parts[2];
+        }
+        if (parts[0].equals("payment") && parts[1].equals("gateway")) {
+            paymentService.selectGateway(parts[2]);
+            return "OK payment gateway " + parts[2];
         }
         // === SHOP ===
         if (parts[0].equals("shop") && parts[1].equals("maintenance") && (parts[2].equals("on") || parts[2].equals("off"))) {

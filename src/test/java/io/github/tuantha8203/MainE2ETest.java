@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * report discounts                                                   mỗi dòng: <mã> uses=<lượt> discount=<tổng giảm>
  * report export csv                                                  nội dung CSV
  * payment set <ok|fail|random>                                       OK payment <ok|fail|random>
+ * payment gateway <fakepay|quickpay>                                 OK payment gateway <tên>   (mặc định fakepay)
  *
  * QUY TẮC
  * - Tiền là số nguyên VND. Tên sản phẩm là một từ, không có dấu cách.
@@ -60,6 +61,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *   -> luật mã giảm giá -> FIRST_ORDER_LIMIT -> PAYMENT_FAILED. cart show chỉ xem giá, không chạy các luật đặt hàng.
  * - FIRST_ORDER_LIMIT: khách chưa có đơn nào thì tổng tiền không được vượt 3000000.
  * - Thanh toán thành công: đơn ở trạng thái PAID, trừ tồn kho, xóa giỏ, ghi một lượt dùng mã.
+ * - Đơn có tổng tiền 0 thì không gọi cổng thanh toán, coi như thành công.
+ * - Đổi cổng không làm mất chế độ ok / fail / random đang đặt.
  * - Thanh toán thất bại: không tạo đơn, không đổi gì cả.
  * - Database mới thì id đơn hàng bắt đầu từ 1.
  *
@@ -68,7 +71,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * COUPON_MIN_ORDER_NOT_MET, COUPON_ALREADY_USED, COUPON_USAGE_LIMIT_REACHED, COUPON_COMBINATION_NOT_ALLOWED,
  * COUPON_NOT_APPLICABLE, SHIPPING_METHOD_NOT_FOUND,
  * SHOP_CLOSED, CUSTOMER_BLOCKED, QUANTITY_LIMIT_EXCEEDED, FIRST_ORDER_LIMIT,
- * PAYMENT_FAILED, ORDER_NOT_FOUND, INVALID_PRICE, INVALID_QUANTITY, INVALID_COUPON, UNKNOWN_COMMAND,
+ * PAYMENT_FAILED, PAYMENT_GATEWAY_NOT_FOUND, ORDER_NOT_FOUND, INVALID_PRICE, INVALID_QUANTITY, INVALID_COUPON, UNKNOWN_COMMAND,
  * INTERNAL_ERROR (mọi lỗi ngoài dự kiến: database lỗi, tràn số tiền, lệnh thiếu hoặc sai tham số; chi tiết chỉ ghi ra log)
  */
 class MainE2ETest {
@@ -865,6 +868,72 @@ class MainE2ETest {
                 row.next();
                 assertEquals("EXPRESS", row.getString(1));
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("CR5: cổng thanh toán QuickPay")
+    class Cr5QuickPay {
+
+        @Test
+        void switchGatewayCommand() {
+            assertEquals("OK payment gateway quickpay", run("payment gateway quickpay"));
+        }
+
+        @Test
+        void unknownGatewayKeepsTheCurrentOne() {
+            assertEquals("ERROR PAYMENT_GATEWAY_NOT_FOUND", run("payment gateway momo"));
+            run("payment set ok");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
+        }
+
+        @Test
+        void quickPayOk() {
+            assertEquals("OK payment gateway quickpay", run("payment gateway quickpay"));
+            run("payment set ok");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
+        }
+
+        @Test
+        void quickPayFailChangesNothing() {
+            run("payment gateway quickpay");
+            run("payment set fail");
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR PAYMENT_FAILED", run("checkout alice"));
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
+        }
+
+        @Test
+        void zeroTotalWithQuickPayDoesNotCallGateway() {
+            run("payment gateway quickpay");
+            run("payment set fail");
+            run("coupon add GIAM500K FIXED 500000 0 " + FUTURE + " 0 100");
+            run("coupon add SHIP0 FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 2");
+            // tổng 0đ: không gọi cổng, nên chế độ fail không ảnh hưởng
+            assertEquals("OK order 1 total=0", run("checkout alice GIAM500K SHIP0"));
+        }
+
+        @Test
+        void zeroTotalWithFakePayFailModeStillSucceeds() {
+            run("payment set fail");
+            run("coupon add GIAM500K FIXED 500000 0 " + FUTURE + " 0 100");
+            run("coupon add SHIP0 FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=0", run("checkout alice GIAM500K SHIP0"));
+        }
+
+        @Test
+        void switchBackToFakePay() {
+            run("payment gateway quickpay");
+            assertEquals("OK payment gateway fakepay", run("payment gateway fakepay"));
+            run("payment set ok");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
         }
     }
 }

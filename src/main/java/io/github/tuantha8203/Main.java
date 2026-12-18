@@ -2,6 +2,7 @@ package io.github.tuantha8203;
 
 import io.github.tuantha8203.config.AppConfig;
 import io.github.tuantha8203.controller.ShopController;
+import io.github.tuantha8203.external.quickpay.QuickPayClient;
 import io.github.tuantha8203.infra.*;
 import io.github.tuantha8203.repository.*;
 import io.github.tuantha8203.service.*;
@@ -27,7 +28,10 @@ public class Main {
 
         Clock clock = Clock.systemDefaultZone();
         ShopStatus shopStatus = new ShopStatus();
-        PaymentService paymentService = new PaymentService();
+        PaymentSimulator paymentSimulator = new PaymentSimulator();
+        PaymentService paymentService = new PaymentService(List.of(
+                new FakePayGateway(paymentSimulator),
+                new QuickPayAdapter(new QuickPayClient("shop"), paymentSimulator)));
         Notifier notifier = new ConsoleEmailNotifier();
         CustomerService customerService = new CustomerService(customerRepository);
         ProductService productService = new ProductService(productRepository);
@@ -45,7 +49,7 @@ public class Main {
         OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, checkoutRules, pricingService, paymentService, notifier, clock);
         ReportService reportService = new ReportService(orderRepository);
 
-        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, customerService, shopStatus);
+        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, paymentSimulator, customerService, shopStatus);
     }
 
     static void main() {
