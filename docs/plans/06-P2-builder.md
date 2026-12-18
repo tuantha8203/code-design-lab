@@ -10,14 +10,20 @@ Làm theo 5 bước trong [Cách đi một plan](../spec.md#cách-đi-một-plan
 ## Nội dung
 
 - **Ý tưởng:** dựng một object nhiều phần từng bước, với giá trị mặc định hợp lý.
-- **Chỗ áp dụng:** dữ liệu test: `anOrder().withLine("SKU1", 2).withCoupon("SALE10").build()`.
-- **Nỗi đau:** CR4. Mỗi test tốn khoảng 30 dòng chuẩn bị dữ liệu.
-- **Việc làm:** builder cho `Order`, `Coupon`, `Customer` trong code test; `build()` vẫn đi qua constructor nên invariant vẫn được kiểm tra.
-- **Không nên dùng khi:** object chỉ 2–3 field; một `record` là đủ.
-- **Xong khi:** phần chuẩn bị dữ liệu của mỗi test không quá 5 dòng.
+- **Chỗ áp dụng:** dữ liệu test cho `Coupon` và `Order`: `aCoupon().expiringOn(yesterday).build()`, `anOrder().by("alice").withCoupon("SALE10").build()`.
+- **Nỗi đau:** CR4. Sau S5, phần chuẩn bị của mỗi test đã ngắn (1 tới 3 dòng), nhưng **khó đọc**:
+    - `coupon("PERCENT", 10, 0, TODAY.minusDays(1), 0, 100)` có 6 giá trị, trong khi test chỉ muốn nói "hết hạn hôm qua".
+    - `new Order(...)` có 10 tham số, 4 `Money` đứng liền nhau, đổi chỗ vẫn biên dịch được.
+    - Thêm một field vào `Coupon` hoặc `Order` là phải sửa mọi test gọi constructor.
+- **Việc làm:**
+  1. `CouponBuilder` và `OrderBuilder` trong `src/test`. Mọi field có giá trị mặc định hợp lý; `build()` vẫn đi qua constructor nên invariant vẫn được kiểm tra.
+  2. Sửa `PricingServiceTest`, `OrderTest` để dùng builder, bỏ các hàm phụ cũ.
+- **Không làm:** builder cho code chính. 10 tham số của `Order` trong `checkout` và `JdbcOrderRepository` có cách chữa hợp hơn: cho `Order` giữ một `PriceBreakdown` thay cho 4 `Money` rời.
+- **Không nên dùng khi:** object chỉ vài field và tên field đã rõ (`Money`, `OrderLine`, `Product`); một lời gọi constructor là đủ.
+- **Xong khi:** mỗi test chỉ nêu những giá trị ảnh hưởng tới kết quả của nó; trong `src/test`, `new Coupon(` và `new Order(` chỉ còn nằm trong builder và class giả.
 
 ## Đánh dấu hoàn thành
 
-- [ ] Đạt dòng "Xong khi" ở trên
-- [ ] Làm lại CR4 trên code mới và điền cột "sau refactor" trong nhật ký đau
-- [ ] Hoàn thành file learning [`docs/learning/06-P2-builder.md`](../learning/06-P2-builder.md)
+- [x] Đạt dòng "Xong khi" ở trên
+- [x] Làm lại CR4 trên code mới và điền cột "sau refactor" trong nhật ký đau
+- [x] Hoàn thành file learning [`docs/learning/06-P2-builder.md`](../learning/06-P2-builder.md)

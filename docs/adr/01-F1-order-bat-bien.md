@@ -38,7 +38,8 @@ dùng tới. Trạng thái thật nằm ở database. `Order` cũng cùng kiểu
 
 ## Cái giá
 
-- Constructor có 10 tham số, trong đó 4 tham số `Money` đứng liền nhau, dễ truyền nhầm. Plan P2 (Builder) xử lý.
+- Constructor có 10 tham số, trong đó 4 tham số `Money` đứng liền nhau, dễ truyền nhầm. Plan P2 (Builder) chỉ
+  chữa phần này trong test; trong code chính, có thể cho `Order` giữ một `PriceBreakdown` thay cho 4 `Money` rời.
 - Mỗi method `withXxx` phải gọi lại constructor đó.
 - `equals` so mọi field, nên đơn #1 lúc `PAID` và lúc `SHIPPING` là khác nhau. Muốn hỏi "cùng một đơn không" thì so `id`.
 - Id `0` vẫn mang nghĩa "chưa lưu", giờ chỉ còn trong một dòng của `checkout`.

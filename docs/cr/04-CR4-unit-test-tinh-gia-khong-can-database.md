@@ -241,3 +241,11 @@ Class giả dài hơn bản thô, một phần vì `OrderRepository` có 10 meth
 | Dòng class giả                                       | 197    | 180    |
 | Method giả chỉ để ném `UnsupportedOperationException` | 3      | 0      |
 | Method về đơn hàng mà phần tính giá phải biết        | 10     | 2      |
+
+**Sau P2** (thêm `CouponBuilder`, `OrderBuilder` trong `src/test`):
+
+| Chỉ số                                             | Trước P2                                               | Sau P2                                  |
+|----------------------------------------------------|--------------------------------------------------------|-----------------------------------------|
+| Dựng mã hết hạn hôm qua                            | `coupon("PERCENT", 10, 0, TODAY.minusDays(1), 0, 100)` | `aCoupon().expiringOn(TODAY.minusDays(1)).build()` |
+| Số giá trị phải nêu để dựng mã đó                  | 6                                                      | 1                                       |
+| Chỗ trong test gọi `new Coupon(` hoặc `new Order(` (không tính class giả) | 3                               | 2, đều trong builder                    |
