@@ -1,6 +1,8 @@
 package io.github.tuantha8203;
 
+import com.sun.net.httpserver.HttpServer;
 import io.github.tuantha8203.config.AppConfig;
+import io.github.tuantha8203.controller.ApiController;
 import io.github.tuantha8203.controller.ShopController;
 import io.github.tuantha8203.external.quickpay.QuickPayClient;
 import io.github.tuantha8203.infra.*;
@@ -8,12 +10,26 @@ import io.github.tuantha8203.repository.*;
 import io.github.tuantha8203.service.*;
 import io.github.tuantha8203.service.checkout.*;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.time.Clock;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class Main {
 
+    private static final int API_PORT = 8080;
+
     private final ShopController controller;
+    private final ApiController apiController;
+    // Dòng lệnh và API chạy ở hai luồng, mà cache, log, các bộ giả lập và việc kiểm tra kho rồi mới trừ đều không chịu được
+    // hai lệnh cùng lúc. Nên mỗi lúc chỉ một lệnh chạy
+    private final Object lock = new Object();
+    private HttpServer apiServer;
+    private ExecutorService apiThreads;
 
     public Main(String dbUrl) {
         Database database = new Database(dbUrl);
@@ -62,6 +78,7 @@ public class Main {
         ReportService reportService = new ReportService(orderRepository);
 
         this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, paymentSimulator, smsSimulator, customerService, shopStatus, callLog, productQueryStats);
+        this.apiController = new ApiController(productService, cartService, orderService, lock);
     }
 
     // Log nằm trong, thử lại nằm ngoài: mỗi lần thử một dòng log. Đổi thứ tự thì chỉ còn một dòng cho kết quả cuối
@@ -71,6 +88,12 @@ public class Main {
 
     static void main() {
         Main app = new Main(AppConfig.dbUrl());
+        try {
+            IO.println("API: http://127.0.0.1:" + app.startApi(API_PORT));
+        } catch (UncheckedIOException e) {
+            // Thường là cổng đang bận. Dòng lệnh vẫn phải dùng được
+            IO.println("Không mở được API ở cổng " + API_PORT + ": " + e.getCause().getMessage());
+        }
         IO.println("code-design-lab. Gõ lệnh, 'exit' để thoát.");
 
         while (true) {
@@ -83,9 +106,35 @@ public class Main {
             }
             IO.println(app.handle(line.trim()));
         }
+        app.stopApi();
     }
 
     public String handle(String command) {
-        return controller.handle(command);
+        synchronized (lock) {
+            return controller.handle(command);
+        }
+    }
+
+    // Chỉ nghe trên máy này. port = 0 thì hệ điều hành chọn cổng trống. Trả về cổng thật
+    public int startApi(int port) {
+        try {
+            apiServer = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        // Mặc định HttpServer chỉ có một luồng, một client chậm sẽ chặn mọi client khác
+        apiThreads = Executors.newVirtualThreadPerTaskExecutor();
+        apiServer.setExecutor(apiThreads);
+        apiServer.createContext("/", apiController);
+        apiServer.start();
+        return apiServer.getAddress().getPort();
+    }
+
+    public void stopApi() {
+        if (apiServer != null) {
+            apiServer.stop(0);
+            apiThreads.shutdownNow();
+            apiServer = null;
+        }
     }
 }

@@ -143,13 +143,7 @@ public class ShopController {
         if (parts[0].equals("cart") && parts[1].equals("add")) {
             String customer = parts[2];
             String sku = parts[3];
-            int value = Integer.parseInt(parts[4]);
-            Quantity quantity;
-            try {
-                quantity = new Quantity(value);
-            } catch (IllegalArgumentException e) {
-                throw new ShopException(ErrorCode.INVALID_QUANTITY);
-            }
+            Quantity quantity = ShopInput.quantity(Integer.parseInt(parts[4]));
             cartService.addToCart(customer, sku, quantity);
             return "OK cart " + customer + " " + sku + " " + quantity.value();
         }
@@ -235,8 +229,8 @@ public class ShopController {
         return "ERROR UNKNOWN_COMMAND";
     }
 
-    // Mọi phần từ vị trí start trở đi là mã giảm giá. Có được dùng chung hay không thì CouponCombination quyết định
+    // Mọi phần từ vị trí start trở đi là mã giảm giá
     private static List<CouponCode> couponCodesFrom(String[] parts, int start) {
-        return Arrays.stream(parts).skip(start).map(CouponCode::new).toList();
+        return ShopInput.couponCodes(Arrays.asList(parts).subList(start, parts.length));
     }
 }
