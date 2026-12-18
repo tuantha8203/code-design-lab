@@ -11,14 +11,19 @@ Làm theo 5 bước trong [Cách đi một plan](../spec.md#cách-đi-một-plan
 
 - **Kiến thức:** "make illegal states unrepresentable": để compiler chặn trạng thái sai thay vì kiểm tra lúc chạy.
 - **Chỗ áp dụng:** vòng đời đơn hàng (sau P10).
-- **Phương án OOP:** State pattern ở P10. Thêm phương án trung gian: `enum` cùng một bảng chuyển trạng thái.
-- **Phương án FP:** `sealed interface Order permits NewOrder, PaidOrder, ShippedOrder, CompletedOrder, CancelledOrder`. Hàm `ship(PaidOrder) → ShippedOrder`, nên gọi `ship` với một `NewOrder` sẽ không biên dịch được.
-- **Bài tập so sánh:** thêm trạng thái "Đang hoàn tiền" trên cả ba cách. Đếm file phải sửa, và ghi lại cách nào để compiler bắt được chỗ quên xử lý.
-- **Xong khi:** không còn chuỗi trạng thái kiểu `String`; có ADR so sánh ba cách.
+- **Nỗi đau:** P10 chặn bước chuyển sai lúc chạy, chưa phải lúc biên dịch; và 4 trạng thái với 3 bước chuyển đang tốn 6 file.
+- **Ba phương án:**
+  - A, OOP: State pattern ở P10, mỗi trạng thái một class.
+  - B, ở giữa: `enum` cùng một bảng chuyển trạng thái.
+  - C, FP: `sealed interface Order permits PaidOrder, ShippingOrder, CompletedOrder, CancelledOrder`, hàm `ship(PaidOrder) → ShippingOrder`. Gọi `ship` với một `CancelledOrder` thì không biên dịch được. Không có `NewOrder`, vì đơn chỉ được tạo sau khi đã trả tiền.
+- **Giới hạn của phương án C:** đơn đọc từ database lên thì compiler không biết đang ở trạng thái nào, nên vẫn phải kiểm tra lúc chạy một lần ở cửa vào.
+- **Bài tập so sánh:** trong một file test, với class rút gọn (thay cho các nhánh git, như F2, F4, F5): thêm trạng thái "Đang hoàn tiền" (`PAID → REFUNDING → CANCELLED`) trên cả ba cách. Đếm chỗ phải sửa, và ghi lại cách nào để compiler bắt được chỗ quên xử lý.
+- **Trạng thái này có ích thật:** đổi sang `REFUNDING` trước khi hoàn tiền thì chương trình chết giữa chừng vẫn để lại dấu vết, giải được chỗ còn hở của P10. Plan này chỉ làm trong file so sánh, chưa thêm vào code thật.
+- **Xong khi:** có ADR so sánh ba cách và trả lời được khi nào dùng cách nào. (Chuỗi trạng thái kiểu `String` đã bỏ ở P10.)
 - **Tài liệu:** mục 5.4, 5.5, 10.5.4.
 
 ## Đánh dấu hoàn thành
 
-- [ ] Đạt dòng "Xong khi" ở trên
-- [ ] Hoàn thành file learning [`docs/learning/21-F7-mo-hinh-hoa-trang-thai-bang-kieu.md`](../learning/21-F7-mo-hinh-hoa-trang-thai-bang-kieu.md)
-- [ ] Viết ADR trong `docs/adr/` cho lựa chọn ở plan F7
+- [x] Đạt dòng "Xong khi" ở trên
+- [x] Hoàn thành file learning [`docs/learning/21-F7-mo-hinh-hoa-trang-thai-bang-kieu.md`](../learning/21-F7-mo-hinh-hoa-trang-thai-bang-kieu.md)
+- [x] Viết ADR trong `docs/adr/` cho lựa chọn ở plan F7

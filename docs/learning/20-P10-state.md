@@ -47,7 +47,8 @@ Hành vi phụ thuộc trạng thái được đặt vào object trạng thái.
 
 ## Câu hỏi còn mở
 
-- 4 trạng thái và 3 bước chuyển có đáng 4 class không, hay một `enum` là đủ? (F7)
+- 4 trạng thái và 3 bước chuyển có đáng 4 class không, hay một `enum` là đủ? F7 đã trả lời: `enum` là đủ, xem
+  [ADR 06](../adr/06-F7-enum-cho-trang-thai-don-hang.md).
 - `order.state().ship()` vẫn biên dịch được với đơn đã hủy, lúc chạy mới báo lỗi. Có bắt compiler chặn được không? (F7)
 - Không có gì bắt người thêm việc vào `checkout` phải nhớ sửa `cancelOrder`.
 - Chết giữa hoàn tiền và đổi trạng thái thì lần hủy sau vẫn gọi hoàn tiền lại. Chỉ an toàn nếu cổng kiểm tra trùng mã.
