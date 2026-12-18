@@ -302,12 +302,20 @@ Date:   Thu Dec 17 14:08:17 2026 +0700
 
 ## Sau refactor
 
-| Chỉ số                                                            | Bản thô                                             | Sau refactor |
-|-------------------------------------------------------------------|-----------------------------------------------------|--------------|
-| Số file                                                           | 10                                                  |              |
-| Số dòng                                                           | +302 -42 (code cũ +158 -42)                         |              |
-| Số chỗ phải sửa                                                   | 22                                                  |              |
-| Số truy vấn phải tự nhớ lọc đơn huỷ                               | 5                                                   |              |
-| Luật trạng thái nằm ở mấy chỗ                                     | 3 hàm (`shipOrder`, `completeOrder`, `cancelOrder`) |              |
-| Thêm một việc vào `checkout` thì phải nhớ sửa `cancelOrder` không | Có, không có gì trong code nhắc                     |              |
-| Bug / rủi ro                                                      | 1 bug cũ lộ ra (đã sửa); không có transaction       |              |
+Làm lại ở plan P10, sau CR8 (bản thô làm trước). Nhánh này chưa có điểm thưởng và SMS (CR6), nên chưa trừ điểm và chưa nhắn SMS khi
+hủy. Số liệu chỉ tính bước cuối. Ba bước dọn đường trước đó (trạng thái thành object, luật `ship` / `complete`, đơn nhớ cổng
+thanh toán, `Refundable`) là phần việc không nhỏ và **không** nằm trong bảng này.
+
+| Chỉ số                                                            | Bản thô                                             | Sau refactor                                                                          |
+|-------------------------------------------------------------------|-----------------------------------------------------|---------------------------------------------------------------------------------------|
+| Số file                                                           | 10                                                  | 20: 13 code cũ + 7 test                                                               |
+| Số dòng                                                           | +302 -42 (code cũ +158 -42)                         | +388 -20 (code cũ +105 -14)                                                           |
+| Số chỗ phải sửa                                                   | 22                                                  | 23 đoạn (`git diff -U0`; bản thô đo cùng cách là 39)                                  |
+| Số truy vấn phải tự nhớ lọc đơn huỷ                               | 5                                                   | 6, thêm truy vấn của luật đơn đầu tiên. Điều kiện lọc viết một lần (`NOT_CANCELLED`)  |
+| Luật trạng thái nằm ở mấy chỗ                                     | 3 hàm (`shipOrder`, `completeOrder`, `cancelOrder`) | Mỗi trạng thái một class, không còn `if`                                              |
+| Thêm một việc vào `checkout` thì phải nhớ sửa `cancelOrder` không | Có, không có gì trong code nhắc                     | Vẫn có. Mới chỉ có comment nhắc                                                       |
+| Bug / rủi ro                                                      | 1 bug cũ lộ ra (đã sửa); không có transaction       | 0 bug mới; vẫn không có transaction                                                   |
+
+Golden master đổi hai dòng có chủ ý: hoàn tất đơn 3 khi chưa giao giờ báo `INVALID_STATUS`.
+
+Thêm so với yêu cầu: đơn đã hủy không tính là đơn đầu tiên trong luật `FIRST_ORDER_LIMIT` của CR11.

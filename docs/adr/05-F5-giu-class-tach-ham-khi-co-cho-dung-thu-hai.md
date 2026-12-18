@@ -45,3 +45,8 @@ Cả ba đều "không" thì một hàm là đủ. Chỉ có cấu hình mà kh�
 
 - Có kênh thứ hai cần thử lại, ví dụ SMS (CR6) hoặc hoàn tiền (CR7).
 - Có nhiều luật đặt hàng chỉ một dòng và không cần gì từ bên ngoài.
+
+## Cập nhật
+
+- 2026-12-18, plan P10: hoàn tiền là chỗ thứ hai cần thử lại, nên vòng lặp đã tách thành hàm `Retry.whileDown`. Nó chỉ nhận
+  `PaymentResult`, vì cả hai chỗ dùng đều trả về kiểu đó. SMS có kiểu kết quả khác thì lúc đó mới cần viết tổng quát hơn.
