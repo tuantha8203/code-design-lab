@@ -5,11 +5,13 @@ import io.github.tuantha8203.fake.InMemoryCouponRepository;
 import io.github.tuantha8203.fake.InMemoryOrderRepository;
 import io.github.tuantha8203.fake.InMemoryProductRepository;
 import io.github.tuantha8203.fake.RecordingNotifier;
+import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.model.ShopException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,8 +44,8 @@ class OrderServiceCheckoutTest {
         products.insert(new Product("SKU1", "Ao-thun", new Money(150000), 10));
     }
 
-    private void assertCheckoutFails(String errorCode) {
-        assertEquals(errorCode, assertThrows(RuntimeException.class, () -> orderService.checkout("alice", null)).getMessage());
+    private void assertCheckoutFails(ErrorCode expected) {
+        assertEquals(expected, assertThrows(ShopException.class, () -> orderService.checkout("alice", null)).code());
     }
 
     @Test
@@ -57,8 +59,8 @@ class OrderServiceCheckoutTest {
         assertEquals(new Money(330000), order.total());
         assertEquals(TODAY, order.createdOn());
         assertEquals(List.of(new OrderLine("SKU1", new Quantity(2), new Money(150000))), order.lines());
-        assertEquals(order, orders.findById(1));
-        assertEquals(8, products.findBySku("SKU1").getStock());
+        assertEquals(order, orders.findById(1).orElseThrow());
+        assertEquals(8, products.findBySku("SKU1").orElseThrow().getStock());
         assertEquals(List.of(), carts.findByCustomer("alice"));
         assertEquals(List.of(new RecordingNotifier.Sent("alice", 1, new Money(330000))), notifier.sent);
     }
@@ -69,10 +71,10 @@ class OrderServiceCheckoutTest {
         carts.addQuantity("alice", "SKU1", new Quantity(2));
         payment.setMode("fail");
 
-        assertCheckoutFails("PAYMENT_FAILED");
+        assertCheckoutFails(ErrorCode.PAYMENT_FAILED);
 
         assertEquals(List.of(), orders.findAll());
-        assertEquals(10, products.findBySku("SKU1").getStock());
+        assertEquals(10, products.findBySku("SKU1").orElseThrow().getStock());
         assertEquals(1, carts.findByCustomer("alice").size());
         assertEquals(List.of(), notifier.sent);
     }
@@ -80,7 +82,7 @@ class OrderServiceCheckoutTest {
     @Test
     @DisplayName("Giỏ rỗng")
     void emptyCart() {
-        assertCheckoutFails("CART_EMPTY");
+        assertCheckoutFails(ErrorCode.CART_EMPTY);
     }
 
     @Test
@@ -89,7 +91,7 @@ class OrderServiceCheckoutTest {
         carts.addQuantity("alice", "SKU1", new Quantity(2));
         products.reduceStock("SKU1", 9);
 
-        assertCheckoutFails("OUT_OF_STOCK");
+        assertCheckoutFails(ErrorCode.OUT_OF_STOCK);
         assertEquals(List.of(), orders.findAll());
     }
 }

@@ -49,7 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * MÃ LỖI (in ra "ERROR <mã>")
  * PRODUCT_NOT_FOUND, OUT_OF_STOCK, CART_EMPTY, COUPON_NOT_FOUND, COUPON_EXPIRED,
  * COUPON_MIN_ORDER_NOT_MET, COUPON_ALREADY_USED, COUPON_USAGE_LIMIT_REACHED,
- * PAYMENT_FAILED, ORDER_NOT_FOUND, INVALID_PRICE, INVALID_QUANTITY, INVALID_COUPON, UNKNOWN_COMMAND
+ * PAYMENT_FAILED, ORDER_NOT_FOUND, INVALID_PRICE, INVALID_QUANTITY, INVALID_COUPON, UNKNOWN_COMMAND,
+ * INTERNAL_ERROR (mọi lỗi ngoài dự kiến: database lỗi, tràn số tiền, lệnh thiếu hoặc sai tham số; chi tiết chỉ ghi ra log)
  */
 class MainE2ETest {
 
@@ -438,6 +439,35 @@ class MainE2ETest {
             String expected = "order_id,date,customer,subtotal,discount,shipping,total\n" + "1," + TODAY + ",alice,300000,30000,30000,300000\n" + "2," + TODAY + ",bob,550000,50000,30000,530000";
             assertEquals(expected, run("report export csv"));
         }
+    }
+
+    @Test
+    @DisplayName("Database lỗi thì khách chỉ thấy INTERNAL_ERROR, không thấy chi tiết")
+    void databaseErrorIsHidden() throws Exception {
+        try (Connection connection = DriverManager.getConnection(TEST_DB_URL); Statement statement = connection.createStatement()) {
+            statement.execute("DROP TABLE orders CASCADE");
+        }
+        assertEquals("ERROR INTERNAL_ERROR", run("order show 1"));
+        assertEquals("ERROR INTERNAL_ERROR", run("report discounts"));
+    }
+
+    @Test
+    @DisplayName("Giỏ hàng tràn số tiền thì báo INTERNAL_ERROR, không làm dừng CLI")
+    void moneyOverflowIsHandled() {
+        run("payment set ok");
+        run("product add BIG1 To 9000000000000000000 10");
+        run("product add BIG2 To 5000000000000000000 10");
+        run("cart add an BIG1 1");
+        run("cart add an BIG2 1");
+        assertEquals("ERROR INTERNAL_ERROR", run("cart show an"));
+        assertEquals("ERROR INTERNAL_ERROR", run("checkout an"));
+    }
+
+    @Test
+    @DisplayName("Lệnh thiếu hoặc sai tham số thì báo INTERNAL_ERROR, không làm dừng CLI")
+    void malformedArgumentsAreHandled() {
+        assertEquals("ERROR INTERNAL_ERROR", run("order show abc"));
+        assertEquals("ERROR INTERNAL_ERROR", run("cart add"));
     }
 
     @Test

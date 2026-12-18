@@ -8,6 +8,7 @@ import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.repository.CouponUsage;
 import io.github.tuantha8203.repository.OrderRepository;
 import io.github.tuantha8203.repository.ReportQueries;
+import io.github.tuantha8203.repository.RepositoryException;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -16,6 +17,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class JdbcOrderRepository implements OrderRepository, CouponUsage, ReportQueries {
 
@@ -43,7 +45,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
                 return row.getLong("id");
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
@@ -57,12 +59,12 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
             statement.setLong(4, line.unitPrice().amount());
             statement.executeUpdate();
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
     @Override
-    public Order findById(long id) {
+    public Optional<Order> findById(long id) {
         List<OrderLine> lines = this.findLines(id);
 
         String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on " + "FROM orders WHERE id = ?";
@@ -70,12 +72,12 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
             statement.setLong(1, id);
             try (ResultSet row = statement.executeQuery()) {
                 if (!row.next()) {
-                    return null;
+                    return Optional.empty();
                 }
-                return new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), toCouponCode(row.getString("coupon_code")), new Money(row.getLong("subtotal")), new Money(row.getLong("discount")), new Money(row.getLong("shipping")), new Money(row.getLong("total")), row.getObject("created_on", LocalDate.class), lines);
+                return Optional.of(new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), toCouponCode(row.getString("coupon_code")), new Money(row.getLong("subtotal")), new Money(row.getLong("discount")), new Money(row.getLong("shipping")), new Money(row.getLong("total")), row.getObject("created_on", LocalDate.class), lines));
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
@@ -95,7 +97,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
         return rows;
     }
@@ -111,7 +113,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
                 return row.getInt(1);
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
@@ -127,7 +129,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
                 return row.getInt(1);
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
@@ -139,7 +141,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
             statement.setLong(2, id);
             statement.executeUpdate();
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
@@ -154,7 +156,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
                 return new long[]{row.getLong(1), row.getLong(2)};
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
@@ -171,7 +173,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
         return rows;
     }
@@ -188,7 +190,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
         return rows;
     }
@@ -205,7 +207,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
         return orders;
     }

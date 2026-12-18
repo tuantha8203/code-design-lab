@@ -3,10 +3,12 @@ package io.github.tuantha8203.service;
 import io.github.tuantha8203.fake.InMemoryCouponRepository;
 import io.github.tuantha8203.fake.InMemoryOrderRepository;
 import io.github.tuantha8203.model.CouponCode;
+import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.model.ShopException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -38,8 +40,8 @@ class PricingServiceTest {
         return pricing.price("alice", TWO_SHIRTS, SALE10).discount().amount();
     }
 
-    private void assertRejected(String errorCode) {
-        assertEquals(errorCode, assertThrows(RuntimeException.class, this::discount).getMessage());
+    private void assertRejected(ErrorCode expected) {
+        assertEquals(expected, assertThrows(ShopException.class, this::discount).code());
     }
 
     @Test
@@ -75,14 +77,14 @@ class PricingServiceTest {
     @Test
     @DisplayName("Mã không tồn tại")
     void unknownCoupon() {
-        assertRejected("COUPON_NOT_FOUND");
+        assertRejected(ErrorCode.COUPON_NOT_FOUND);
     }
 
     @Test
     @DisplayName("Mã hết hạn hôm qua")
     void couponExpiredYesterday() {
         coupons.insert(aCoupon().expiringOn(TODAY.minusDays(1)).build());
-        assertRejected("COUPON_EXPIRED");
+        assertRejected(ErrorCode.COUPON_EXPIRED);
     }
 
     @Test
@@ -99,7 +101,7 @@ class PricingServiceTest {
         assertEquals(30000, discount());
 
         coupons.insert(aCoupon().percent(10).minOrder(300001).build());
-        assertRejected("COUPON_MIN_ORDER_NOT_MET");
+        assertRejected(ErrorCode.COUPON_MIN_ORDER_NOT_MET);
     }
 
     @Test
@@ -110,7 +112,7 @@ class PricingServiceTest {
         assertEquals(30000, discount());
 
         orders.insert(anOrder().by("alice").withCoupon(SALE10).build());
-        assertRejected("COUPON_ALREADY_USED");
+        assertRejected(ErrorCode.COUPON_ALREADY_USED);
     }
 
     @Test
@@ -118,6 +120,6 @@ class PricingServiceTest {
     void usageLimitReached() {
         coupons.insert(aCoupon().maxUses(1).build());
         orders.insert(anOrder().by("bob").withCoupon(SALE10).build());
-        assertRejected("COUPON_USAGE_LIMIT_REACHED");
+        assertRejected(ErrorCode.COUPON_USAGE_LIMIT_REACHED);
     }
 }

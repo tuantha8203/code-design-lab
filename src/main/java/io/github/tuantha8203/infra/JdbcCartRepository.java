@@ -3,6 +3,7 @@ package io.github.tuantha8203.infra;
 import io.github.tuantha8203.model.CartItem;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.repository.CartRepository;
+import io.github.tuantha8203.repository.RepositoryException;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -34,7 +35,7 @@ public class JdbcCartRepository implements CartRepository {
                 return row.getInt("quantity");
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
@@ -51,7 +52,7 @@ public class JdbcCartRepository implements CartRepository {
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
         return items;
     }
@@ -65,7 +66,7 @@ public class JdbcCartRepository implements CartRepository {
             statement.setString(2, sku);
             statement.executeUpdate();
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
@@ -77,7 +78,7 @@ public class JdbcCartRepository implements CartRepository {
             statement.setString(1, customer);
             statement.executeUpdate();
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
@@ -92,7 +93,7 @@ public class JdbcCartRepository implements CartRepository {
             statement.setInt(3, quantity.value());
             statement.executeUpdate();
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 }

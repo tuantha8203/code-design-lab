@@ -9,6 +9,7 @@ import io.github.tuantha8203.repository.OrderRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 
 // Giống bản JDBC: insert chỉ lưu đơn, dòng hàng phải lưu riêng bằng insertLine
@@ -32,8 +33,8 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
     }
 
     @Override
-    public Order findById(long id) {
-        return orders.get(id);
+    public Optional<Order> findById(long id) {
+        return Optional.ofNullable(orders.get(id));
     }
 
     @Override

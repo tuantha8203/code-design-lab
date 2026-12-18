@@ -4,12 +4,14 @@ import io.github.tuantha8203.model.Coupon;
 import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.repository.CouponRepository;
+import io.github.tuantha8203.repository.RepositoryException;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Optional;
 
 public class JdbcCouponRepository implements CouponRepository {
 
@@ -32,12 +34,12 @@ public class JdbcCouponRepository implements CouponRepository {
             statement.setInt(7, coupon.getMaxUses());
             statement.executeUpdate();
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
     @Override
-    public Coupon findByCode(CouponCode code) {
+    public Optional<Coupon> findByCode(CouponCode code) {
         String sql = "SELECT code, type, value, max_discount, expires_on, min_order, max_uses "
                 + "FROM coupons WHERE code = ?";
         try (Connection connection = database.getConnection();
@@ -45,19 +47,19 @@ public class JdbcCouponRepository implements CouponRepository {
             statement.setString(1, code.value());
             try (ResultSet row = statement.executeQuery()) {
                 if (!row.next()) {
-                    return null;
+                    return Optional.empty();
                 }
-                return new Coupon(
+                return Optional.of(new Coupon(
                         new CouponCode(row.getString("code")),
                         row.getString("type"),
                         row.getLong("value"),
                         new Money(row.getLong("max_discount")),
                         row.getObject("expires_on", LocalDate.class),
                         new Money(row.getLong("min_order")),
-                        row.getInt("max_uses"));
+                        row.getInt("max_uses")));
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 }

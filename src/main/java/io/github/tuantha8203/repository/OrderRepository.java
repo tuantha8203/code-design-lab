@@ -3,6 +3,8 @@ package io.github.tuantha8203.repository;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
 
+import java.util.Optional;
+
 // Lưu, đọc và đổi trạng thái đơn hàng
 public interface OrderRepository {
 
@@ -11,7 +13,7 @@ public interface OrderRepository {
 
     void insertLine(long orderId, OrderLine line);
 
-    Order findById(long id);
+    Optional<Order> findById(long id);
 
     void updateStatus(long id, String status);
 }

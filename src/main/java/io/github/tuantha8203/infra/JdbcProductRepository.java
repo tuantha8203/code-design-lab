@@ -3,11 +3,13 @@ package io.github.tuantha8203.infra;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.repository.ProductRepository;
+import io.github.tuantha8203.repository.RepositoryException;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Optional;
 
 public class JdbcProductRepository implements ProductRepository {
 
@@ -27,23 +29,23 @@ public class JdbcProductRepository implements ProductRepository {
             statement.setInt(4, product.getStock());
             statement.executeUpdate();
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
     @Override
-    public Product findBySku(String sku) {
+    public Optional<Product> findBySku(String sku) {
         String sql = "SELECT sku, name, price, stock FROM products WHERE sku = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, sku);
             try (ResultSet row = statement.executeQuery()) {
                 if (!row.next()) {
-                    return null;
+                    return Optional.empty();
                 }
-                return new Product(row.getString("sku"), row.getString("name"), new Money(row.getLong("price")), row.getInt("stock"));
+                return Optional.of(new Product(row.getString("sku"), row.getString("name"), new Money(row.getLong("price")), row.getInt("stock")));
             }
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 
@@ -55,7 +57,7 @@ public class JdbcProductRepository implements ProductRepository {
             statement.setString(2, sku);
             statement.executeUpdate();
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            throw new RepositoryException(e);
         }
     }
 }

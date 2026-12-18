@@ -2,10 +2,12 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.builder.CouponBuilder;
 import io.github.tuantha8203.model.CouponFacts;
+import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.model.ShopException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -34,8 +36,8 @@ class PriceCalculatorTest {
         return PriceCalculator.price(cart(150000, 2), facts, TODAY).discount().amount();
     }
 
-    private static void assertRejected(String errorCode, CouponFacts facts) {
-        assertEquals(errorCode, assertThrows(RuntimeException.class, () -> discount(facts)).getMessage());
+    private static void assertRejected(ErrorCode expected, CouponFacts facts) {
+        assertEquals(expected, assertThrows(ShopException.class, () -> discount(facts)).code());
     }
 
     // ===== Tính tiền =====
@@ -108,7 +110,7 @@ class PriceCalculatorTest {
     @Test
     @DisplayName("Hết hạn hôm qua")
     void expiredYesterday() {
-        assertRejected("COUPON_EXPIRED", unused(aCoupon().expiringOn(TODAY.minusDays(1))));
+        assertRejected(ErrorCode.COUPON_EXPIRED, unused(aCoupon().expiringOn(TODAY.minusDays(1))));
     }
 
     @Test
@@ -126,13 +128,13 @@ class PriceCalculatorTest {
     @Test
     @DisplayName("Thiếu 1 đồng so với đơn tối thiểu")
     void minOrderMissedByOne() {
-        assertRejected("COUPON_MIN_ORDER_NOT_MET", unused(aCoupon().minOrder(300001)));
+        assertRejected(ErrorCode.COUPON_MIN_ORDER_NOT_MET, unused(aCoupon().minOrder(300001)));
     }
 
     @Test
     @DisplayName("Khách đã dùng mã")
     void alreadyUsedByCustomer() {
-        assertRejected("COUPON_ALREADY_USED", new CouponFacts(aCoupon().build(), 1, 1));
+        assertRejected(ErrorCode.COUPON_ALREADY_USED, new CouponFacts(aCoupon().build(), 1, 1));
     }
 
     @Test
@@ -144,7 +146,7 @@ class PriceCalculatorTest {
     @Test
     @DisplayName("Hết lượt")
     void usageLimitReached() {
-        assertRejected("COUPON_USAGE_LIMIT_REACHED", new CouponFacts(aCoupon().maxUses(5).build(), 0, 5));
+        assertRejected(ErrorCode.COUPON_USAGE_LIMIT_REACHED, new CouponFacts(aCoupon().maxUses(5).build(), 0, 5));
     }
 
     @Test
@@ -158,18 +160,18 @@ class PriceCalculatorTest {
     @Test
     @DisplayName("Hết hạn báo trước đơn tối thiểu")
     void expiredBeforeMinOrder() {
-        assertRejected("COUPON_EXPIRED", unused(aCoupon().expiringOn(TODAY.minusDays(1)).minOrder(300001)));
+        assertRejected(ErrorCode.COUPON_EXPIRED, unused(aCoupon().expiringOn(TODAY.minusDays(1)).minOrder(300001)));
     }
 
     @Test
     @DisplayName("Đơn tối thiểu báo trước đã dùng")
     void minOrderBeforeAlreadyUsed() {
-        assertRejected("COUPON_MIN_ORDER_NOT_MET", new CouponFacts(aCoupon().minOrder(300001).build(), 1, 1));
+        assertRejected(ErrorCode.COUPON_MIN_ORDER_NOT_MET, new CouponFacts(aCoupon().minOrder(300001).build(), 1, 1));
     }
 
     @Test
     @DisplayName("Đã dùng báo trước hết lượt")
     void alreadyUsedBeforeUsageLimit() {
-        assertRejected("COUPON_ALREADY_USED", new CouponFacts(aCoupon().maxUses(1).build(), 1, 1));
+        assertRejected(ErrorCode.COUPON_ALREADY_USED, new CouponFacts(aCoupon().maxUses(1).build(), 1, 1));
     }
 }

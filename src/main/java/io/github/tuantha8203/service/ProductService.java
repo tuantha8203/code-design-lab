@@ -1,7 +1,9 @@
 package io.github.tuantha8203.service;
 
+import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Product;
+import io.github.tuantha8203.model.ShopException;
 import io.github.tuantha8203.repository.ProductRepository;
 
 public class ProductService {
@@ -17,6 +19,6 @@ public class ProductService {
     }
 
     public Product getProduct(String sku) {
-        return this.productRepository.findBySku(sku);
+        return this.productRepository.findBySku(sku).orElseThrow(() -> new ShopException(ErrorCode.PRODUCT_NOT_FOUND));
     }
 }

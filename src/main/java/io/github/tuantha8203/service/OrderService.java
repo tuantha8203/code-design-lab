@@ -34,14 +34,14 @@ public class OrderService {
     public Order checkout(String customer, CouponCode couponCode) {
         List<CartItem> items = cartRepository.findByCustomer(customer);
         if (items.isEmpty()) {
-            throw new RuntimeException("CART_EMPTY");
+            throw new ShopException(ErrorCode.CART_EMPTY);
         }
 
         List<OrderLine> lines = new ArrayList<>();
         for (CartItem item : items) {
-            Product product = productRepository.findBySku(item.sku());
+            Product product = findProduct(item.sku());
             if (product.getStock() < item.quantity().value()) {
-                throw new RuntimeException("OUT_OF_STOCK");
+                throw new ShopException(ErrorCode.OUT_OF_STOCK);
             }
             lines.add(new OrderLine(item.sku(), item.quantity(), product.getPrice()));
         }
@@ -51,7 +51,7 @@ public class OrderService {
 
         // 4. thanh toán
         if (!paymentService.pay(price.total())) {
-            throw new RuntimeException("PAYMENT_FAILED");
+            throw new ShopException(ErrorCode.PAYMENT_FAILED);
         }
 
         // 5. lưu đơn
@@ -72,22 +72,20 @@ public class OrderService {
     }
 
     public void shipOrder(long id) {
-        Order order = orderRepository.findById(id);
-        if (order == null) {
-            throw new RuntimeException("ORDER_NOT_FOUND");
-        }
+        getOrder(id);
         orderRepository.updateStatus(id, "SHIPPING");
     }
 
     public void completeOrder(long id) {
-        Order order = orderRepository.findById(id);
-        if (order == null) {
-            throw new RuntimeException("ORDER_NOT_FOUND");
-        }
+        getOrder(id);
         orderRepository.updateStatus(id, "COMPLETED");
     }
 
     public Order getOrder(long id) {
-        return orderRepository.findById(id);
+        return orderRepository.findById(id).orElseThrow(() -> new ShopException(ErrorCode.ORDER_NOT_FOUND));
+    }
+
+    private Product findProduct(String sku) {
+        return productRepository.findBySku(sku).orElseThrow(() -> new ShopException(ErrorCode.PRODUCT_NOT_FOUND));
     }
 }

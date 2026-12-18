@@ -5,6 +5,7 @@ import io.github.tuantha8203.repository.ProductRepository;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 public class InMemoryProductRepository implements ProductRepository {
 
@@ -16,8 +17,8 @@ public class InMemoryProductRepository implements ProductRepository {
     }
 
     @Override
-    public Product findBySku(String sku) {
-        return products.get(sku);
+    public Optional<Product> findBySku(String sku) {
+        return Optional.ofNullable(products.get(sku));
     }
 
     @Override

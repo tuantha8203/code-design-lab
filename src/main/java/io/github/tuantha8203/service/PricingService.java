@@ -3,8 +3,10 @@ package io.github.tuantha8203.service;
 import io.github.tuantha8203.model.Coupon;
 import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.CouponFacts;
+import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
+import io.github.tuantha8203.model.ShopException;
 import io.github.tuantha8203.repository.CouponRepository;
 import io.github.tuantha8203.repository.CouponUsage;
 
@@ -32,10 +34,8 @@ public class PricingService {
     }
 
     private CouponFacts loadFacts(String customer, CouponCode couponCode) {
-        Coupon coupon = couponRepository.findByCode(couponCode);
-        if (coupon == null) {
-            throw new RuntimeException("COUPON_NOT_FOUND");
-        }
+        Coupon coupon = couponRepository.findByCode(couponCode)
+                .orElseThrow(() -> new ShopException(ErrorCode.COUPON_NOT_FOUND));
         return new CouponFacts(coupon, couponUsage.countByCustomerAndCoupon(customer, couponCode), couponUsage.countByCoupon(couponCode));
     }
 }

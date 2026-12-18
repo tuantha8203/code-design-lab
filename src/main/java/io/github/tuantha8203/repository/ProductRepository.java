@@ -2,11 +2,13 @@ package io.github.tuantha8203.repository;
 
 import io.github.tuantha8203.model.Product;
 
+import java.util.Optional;
+
 public interface ProductRepository {
 
     void insert(Product product);
 
-    Product findBySku(String sku);
+    Optional<Product> findBySku(String sku);
 
     void reduceStock(String sku, int quantity);
 }

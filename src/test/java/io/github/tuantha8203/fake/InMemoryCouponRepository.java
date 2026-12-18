@@ -6,6 +6,7 @@ import io.github.tuantha8203.repository.CouponRepository;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 public class InMemoryCouponRepository implements CouponRepository {
 
@@ -17,7 +18,7 @@ public class InMemoryCouponRepository implements CouponRepository {
     }
 
     @Override
-    public Coupon findByCode(CouponCode code) {
-        return coupons.get(code);
+    public Optional<Coupon> findByCode(CouponCode code) {
+        return Optional.ofNullable(coupons.get(code));
     }
 }

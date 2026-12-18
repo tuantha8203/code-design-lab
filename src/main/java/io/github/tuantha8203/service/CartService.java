@@ -2,10 +2,12 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.model.CartItem;
 import io.github.tuantha8203.model.CouponCode;
+import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.model.ShopException;
 import io.github.tuantha8203.repository.CartRepository;
 import io.github.tuantha8203.repository.ProductRepository;
 
@@ -25,13 +27,10 @@ public class CartService {
     }
 
     public void addToCart(String customer, String sku, Quantity quantity) {
-        Product product = productRepository.findBySku(sku);
-        if (product == null) {
-            throw new RuntimeException("PRODUCT_NOT_FOUND");
-        }
+        Product product = findProduct(sku);
         int alreadyInCart = cartRepository.findQuantity(customer, sku);
         if (alreadyInCart + quantity.value() > product.getStock()) {
-            throw new RuntimeException("OUT_OF_STOCK");
+            throw new ShopException(ErrorCode.OUT_OF_STOCK);
         }
         cartRepository.addQuantity(customer, sku, quantity);
     }
@@ -44,13 +43,17 @@ public class CartService {
     public PriceBreakdown showCart(String customer, CouponCode couponCode) {
         List<CartItem> items = cartRepository.findByCustomer(customer);
         if (items.isEmpty()) {
-            throw new RuntimeException("CART_EMPTY");
+            throw new ShopException(ErrorCode.CART_EMPTY);
         }
         List<OrderLine> lines = new ArrayList<>();
         for (CartItem item : items) {
-            Product product = productRepository.findBySku(item.sku());
+            Product product = findProduct(item.sku());
             lines.add(new OrderLine(item.sku(), item.quantity(), product.getPrice()));
         }
         return pricingService.price(customer, lines, couponCode);
+    }
+
+    private Product findProduct(String sku) {
+        return productRepository.findBySku(sku).orElseThrow(() -> new ShopException(ErrorCode.PRODUCT_NOT_FOUND));
     }
 }

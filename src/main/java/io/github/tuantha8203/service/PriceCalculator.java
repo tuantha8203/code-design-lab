@@ -2,9 +2,11 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.model.Coupon;
 import io.github.tuantha8203.model.CouponFacts;
+import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
+import io.github.tuantha8203.model.ShopException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -39,16 +41,16 @@ public final class PriceCalculator {
     private static void checkUsable(CouponFacts facts, Money subtotal, LocalDate today) {
         Coupon coupon = facts.coupon();
         if (today.isAfter(coupon.getExpiresOn())) {
-            throw new RuntimeException("COUPON_EXPIRED");
+            throw new ShopException(ErrorCode.COUPON_EXPIRED);
         }
         if (subtotal.isLessThan(coupon.getMinOrder())) {
-            throw new RuntimeException("COUPON_MIN_ORDER_NOT_MET");
+            throw new ShopException(ErrorCode.COUPON_MIN_ORDER_NOT_MET);
         }
         if (facts.usedByCustomer() > 0) {
-            throw new RuntimeException("COUPON_ALREADY_USED");
+            throw new ShopException(ErrorCode.COUPON_ALREADY_USED);
         }
         if (facts.totalUses() >= coupon.getMaxUses()) {
-            throw new RuntimeException("COUPON_USAGE_LIMIT_REACHED");
+            throw new ShopException(ErrorCode.COUPON_USAGE_LIMIT_REACHED);
         }
     }
 
