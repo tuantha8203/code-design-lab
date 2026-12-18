@@ -183,11 +183,16 @@ Commit `80fc41a` (`cr2: cart show checks coupon usage like checkout`). Lệnh: `
 
 ## Sau refactor
 
-| Chỉ số                              | Bản thô                           | Sau refactor |
-|-------------------------------------|-----------------------------------|--------------|
-| Số file                             | 3                                 |              |
-| Số dòng                             | +54 -2 (code cũ +12 -2)           |              |
-| Số chỗ phải sửa       | 5                                 |              |
-| Số bản sao của luật áp mã           | 2 (`showCart`, `checkout`)        |              |
-| Thêm luật thứ sáu tốn bao nhiêu chỗ | 2 (mỗi service một khối kiểm tra) |              |
-| Bug / rủi ro                        | 0 bug mới; luật vẫn 2 bản sao     |              |
+Làm lại trên nhánh `refactor`, sau khi S1 đã gom phần tính tiền vào `PricingService`. Số liệu chỉ tính riêng CR2, không
+tính bước gom code.
+
+| Chỉ số                              | Bản thô                           | Sau refactor                                       |
+|-------------------------------------|-----------------------------------|----------------------------------------------------|
+| Số file                             | 3                                 | 6: 4 code + 1 test + 1 file golden                 |
+| Số dòng                             | +54 -2 (code cũ +12 -2)           | +62 -29 (code +18 -21)                             |
+| Số chỗ phải sửa                     | 5                                 | 12: `PricingService` 5, `OrderService` 4, `Main` 2, `CartService` 1 |
+| Số bản sao của luật áp mã           | 2 (`showCart`, `checkout`)        | 1 (`PricingService`)                               |
+| Thêm luật thứ sáu tốn bao nhiêu chỗ | 2 (mỗi service một khối kiểm tra) | 1 (`PricingService.findUsableCoupon`)              |
+
+Lần này tốn nhiều chỗ hơn bản thô, vì bản thô chép thêm một bản sao, còn ở đây là **chuyển** luật sang chỗ mới: vừa xóa
+ở `OrderService`, vừa thêm ở `PricingService`. Đó là chi phí trả một lần. Phần rẻ đi nằm ở hai dòng cuối của bảng.
