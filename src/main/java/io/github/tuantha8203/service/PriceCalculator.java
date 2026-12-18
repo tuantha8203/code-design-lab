@@ -11,7 +11,7 @@ import io.github.tuantha8203.model.ShopException;
 import java.time.LocalDate;
 import java.util.List;
 
-// Lõi thuần: nơi duy nhất biết luật áp mã và cách tính tiền.
+// Lõi thuần: nơi duy nhất biết luật áp mã và cách cộng tiền. Mỗi loại mã giảm bao nhiêu thì xem Discount.
 // Chỉ dùng những gì được truyền vào, không đọc database, không xem đồng hồ
 public final class PriceCalculator {
 
@@ -22,12 +22,12 @@ public final class PriceCalculator {
 
     // facts có thể null (không dùng mã)
     public static PriceBreakdown price(List<OrderLine> lines, CouponFacts facts, LocalDate today) {
-        Money subtotal = subtotalOf(lines);
+        PriceBreakdown before = new PriceBreakdown(subtotalOf(lines), new Money(0), SHIPPING_FEE);
         if (facts == null) {
-            return new PriceBreakdown(subtotal, new Money(0), SHIPPING_FEE);
+            return before;
         }
-        checkUsable(facts, subtotal, today);
-        return new PriceBreakdown(subtotal, discountOf(facts.coupon(), subtotal), SHIPPING_FEE);
+        checkUsable(facts, before.subtotal(), today);
+        return facts.coupon().getDiscount().apply(before, lines);
     }
 
     private static Money subtotalOf(List<OrderLine> lines) {
@@ -52,21 +52,5 @@ public final class PriceCalculator {
         if (facts.totalUses() >= coupon.getMaxUses()) {
             throw new ShopException(ErrorCode.COUPON_USAGE_LIMIT_REACHED);
         }
-    }
-
-    private static Money discountOf(Coupon coupon, Money subtotal) {
-        if (coupon.getType().equals("PERCENT")) {
-            Money discount = subtotal.percent(coupon.getValue());
-            // maxDiscount = 0 nghĩa là không giới hạn
-            if (coupon.getMaxDiscount().amount() > 0) {
-                discount = discount.min(coupon.getMaxDiscount());
-            }
-            return discount;
-        }
-        if (coupon.getType().equals("FIXED")) {
-            // Không giảm quá tạm tính
-            return new Money(coupon.getValue()).min(subtotal);
-        }
-        return new Money(0);
     }
 }

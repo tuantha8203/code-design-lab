@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * LỆNH                                                               KẾT QUẢ KHI THÀNH CÔNG
  * product add <sku> <tên> <giá> <tồn kho>                            OK product <sku>
  * product show <sku>                                                 <sku> <tên> <giá> <tồn kho>
- * coupon add <mã> <PERCENT|FIXED> <giá trị> <giảm tối đa> <hạn dùng> <đơn tối thiểu> <số lượt>
+ * coupon add <mã> <PERCENT|FIXED|FREESHIP|BUY2GET1> <giá trị> <giảm tối đa> <hạn dùng> <đơn tối thiểu> <số lượt>
  *                                                                    OK coupon <mã>
  * cart add <khách> <sku> <số lượng>                                  OK cart <khách> <sku> <số lượng>
  * cart remove <khách> <sku>                                          OK cart <khách> <sku> removed
@@ -40,6 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * - Phí ship cố định 30000. Mã giảm giá chỉ giảm trên tạm tính (subtotal), không giảm phí ship.
  * - PERCENT: giảm = subtotal * giá trị / 100, làm tròn xuống, không vượt "giảm tối đa" (0 = không giới hạn).
  * - FIXED: giảm = giá trị, nhưng không vượt subtotal. Cột "giảm tối đa" ghi 0.
+ * - FREESHIP: phí ship về 0, discount giữ 0. Cột "giá trị" và "giảm tối đa" ghi 0.
+ * - BUY2GET1: với từng sản phẩm, cứ 3 cái thì 1 cái miễn phí. Cột "giá trị" và "giảm tối đa" ghi 0.
  * - Mã còn hạn tới hết ngày hạn dùng. Đủ điều kiện khi subtotal >= đơn tối thiểu.
  * - Thứ tự kiểm tra mã: NOT_FOUND -> EXPIRED -> MIN_ORDER_NOT_MET -> ALREADY_USED -> USAGE_LIMIT_REACHED.
  * - Thanh toán thành công: đơn ở trạng thái PAID, trừ tồn kho, xóa giỏ, ghi một lượt dùng mã.
@@ -475,5 +477,63 @@ class MainE2ETest {
     void unknownCommand() {
         assertEquals("ERROR UNKNOWN_COMMAND", run("hello"));
     }
-}
 
+    @Nested
+    @DisplayName("CR1: mã miễn phí ship và mua 2 tặng 1")
+    class Cr1NewCouponTypes {
+
+        @Test
+        void freeShipCartShow() {
+            run("coupon add SHIP0 FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 2");
+            assertEquals(breakdown(300000, 0, 0, 300000), run("cart show alice SHIP0"));
+        }
+
+        @Test
+        void freeShipCheckout() {
+            run("coupon add SHIP0 FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=300000", run("checkout alice SHIP0"));
+            assertEquals("order 1 alice PAID total=300000", run("order show 1"));
+        }
+
+        @Test
+        void freeShipMinOrderNotMet() {
+            run("coupon add SHIP500 FREESHIP 0 0 " + FUTURE + " 500000 100");
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR COUPON_MIN_ORDER_NOT_MET", run("cart show alice SHIP500"));
+        }
+
+        @Test
+        void buy2Get1() {
+            run("coupon add B2G1 BUY2GET1 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 3");
+            assertEquals(breakdown(450000, 150000, 30000, 330000), run("cart show alice B2G1"));
+        }
+
+        @Test
+        void buy2Get1MultipleGroups() {
+            run("coupon add B2G1 BUY2GET1 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 7");
+            run("cart add alice SKU2 2");
+            // SKU1: 7 cái -> 2 cái miễn phí = 300000; SKU2: 2 cái -> 0
+            assertEquals(breakdown(1850000, 300000, 30000, 1580000), run("cart show alice B2G1"));
+        }
+
+        @Test
+        void buy2Get1NotEnoughOfOneProduct() {
+            run("coupon add B2G1 BUY2GET1 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 2");
+            run("cart add alice SKU2 1");
+            assertEquals(breakdown(700000, 0, 30000, 730000), run("cart show alice B2G1"));
+        }
+
+        @Test
+        void buy2Get1CheckoutAndReport() {
+            run("coupon add B2G1 BUY2GET1 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 3");
+            assertEquals("OK order 1 total=330000", run("checkout alice B2G1"));
+            assertEquals("B2G1 uses=1 discount=150000", run("report discounts"));
+        }
+    }
+}
