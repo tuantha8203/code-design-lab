@@ -3,6 +3,8 @@ package io.github.tuantha8203.infra;
 import io.github.tuantha8203.external.quickpay.QuickPayClient;
 import io.github.tuantha8203.external.quickpay.QuickPayResult;
 import io.github.tuantha8203.model.Money;
+import io.github.tuantha8203.service.PaymentGateway;
+import io.github.tuantha8203.service.PaymentGatewayContract;
 import io.github.tuantha8203.service.PaymentSimulator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,22 +15,19 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-// Adapter dịch đúng giữa PaymentGateway và QuickPay (CR5)
-class QuickPayAdapterTest {
+// Ngoài hợp đồng chung, adapter còn phải dịch đúng sang QuickPay (CR5)
+class QuickPayAdapterTest extends PaymentGatewayContract {
 
-    private final PaymentSimulator simulator = new PaymentSimulator();
+    @Override
+    protected PaymentGateway gateway(boolean accepts) {
+        return new QuickPayAdapter(new QuickPayClient("shop"), simulator(accepts));
+    }
 
-    @Test
-    @DisplayName("Mã 0 là thành công, mã 51 là bị từ chối")
-    void translatesResultCode() {
-        QuickPayAdapter adapter = new QuickPayAdapter(new QuickPayClient("shop"), simulator);
-
-        simulator.setMode("ok");
-        assertTrue(adapter.charge("PAY-1", new Money(330000)));
-        simulator.setMode("fail");
-        assertFalse(adapter.charge("PAY-2", new Money(330000)));
+    private static PaymentSimulator simulator(boolean accepts) {
+        PaymentSimulator simulator = new PaymentSimulator();
+        simulator.setMode(accepts ? "ok" : "fail");
+        return simulator;
     }
 
     @Test
@@ -41,9 +40,8 @@ class QuickPayAdapterTest {
                 calls.add(orderRef + " " + amount);
             }
         };
-        simulator.setMode("ok");
 
-        assertFalse(new QuickPayAdapter(silent, simulator).charge("PAY-1", new Money(330000)));
+        assertFalse(new QuickPayAdapter(silent, simulator(true)).charge("PAY-1", new Money(330000)));
         assertEquals(List.of("PAY-1 330000"), calls);
     }
 }

@@ -104,11 +104,15 @@ class PricingServiceTest {
     }
 
     @Test
-    @DisplayName("Đơn tối thiểu: vừa đủ thì được, thiếu 1 đồng thì không")
-    void minOrder() {
+    @DisplayName("Đơn tối thiểu: vừa đủ thì được")
+    void minOrderExactlyMet() {
         coupons.insert(aCoupon().percent(10).minOrder(300000).build());
         assertEquals(30000, discount());
+    }
 
+    @Test
+    @DisplayName("Đơn tối thiểu: thiếu 1 đồng thì không")
+    void minOrderMissedByOne() {
         coupons.insert(aCoupon().percent(10).minOrder(300001).build());
         assertRejected(ErrorCode.COUPON_MIN_ORDER_NOT_MET);
     }

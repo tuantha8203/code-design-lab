@@ -3,6 +3,7 @@ package io.github.tuantha8203.fake;
 import io.github.tuantha8203.model.Coupon;
 import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.repository.CouponRepository;
+import io.github.tuantha8203.repository.RepositoryException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -14,7 +15,9 @@ public class InMemoryCouponRepository implements CouponRepository {
 
     @Override
     public void insert(Coupon coupon) {
-        coupons.put(coupon.getCode(), coupon);
+        if (coupons.putIfAbsent(coupon.getCode(), coupon) != null) {
+            throw new RepositoryException(new IllegalStateException("Trùng mã: " + coupon.getCode().value()));
+        }
     }
 
     @Override
