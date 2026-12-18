@@ -337,6 +337,8 @@ kết. Tuần nào chậm thì giãn ra, nhưng giữ đúng thứ tự plan.
 Dự án xong khi bạn chứng minh được bằng số liệu rằng thiết kế mới làm thay đổi rẻ hơn, và giải thích được từng quyết
 định.
 
+Bài tổng kết: [tong-ket.md](tong-ket.md) (bản nháp).
+
 - [x] Cả 13 CR (hoặc các CR đã chọn làm) đều có số liệu trước và sau trong nhật ký đau.
 - [x] Cả 27 plan đều đạt dòng "Xong khi" của mình, và cả 27 file learning đều đã viết xong.
 - [x] Có 7 ADR, mỗi plan F1–F7 một ADR.
