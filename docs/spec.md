@@ -11,6 +11,7 @@ Cấu trúc thư mục:
 code-design-lab/
 ├── docs/
 │   ├── spec.md          # file này
+│   ├── code-smell.md    # giải thích các thuật ngữ code smell
 │   ├── plans/           # 27 plan của giai đoạn 2
 │   ├── learning/        # 27 file learning, mỗi plan một file, cùng tên với file plan
 │   └── adr/             # ADR cho các lựa chọn OOP/FP (plan F1–F7)
@@ -175,7 +176,8 @@ Nếu muốn rút gọn, tối thiểu làm CR1, CR4, CR6, CR7, CR10: năm CR n�
 | CR12            | Thêm REST API (dùng `com.sun.net.httpserver.HttpServer` có sẵn trong JDK) chạy song song CLI, làm được mọi việc CLI làm được                           |                                       |                                     |             |               |
 | CR13 (tùy chọn) | Admin chỉnh giá hàng loạt theo danh mục, và hoàn tác được thao tác vừa làm                                                                             |                                       |                                     |             |               |
 
-Để điền cột "Smell nhận ra", tra bảng "Dấu hiệu complexity và code smell" trong phần Tra cứu của tài liệu.
+Để điền cột "Smell nhận ra", tra [code-smell.md](code-smell.md), hoặc bảng "Dấu hiệu complexity và code smell" trong phần
+Tra cứu của tài liệu.
 
 <details>
 <summary>Gợi ý: nỗi đau thường gặp ở mỗi CR (chỉ mở sau khi đã tự ghi)</summary>
@@ -213,12 +215,12 @@ Plan được viết từ trước khi có bản thô, nên có thể nhắc t�
 ### Cách đi một plan
 
 1. Đọc lại nhật ký đau của CR liên quan.
-2. Đọc mục tài liệu ghi trong plan. Mở file learning của plan và viết phần "Tóm tắt bằng lời của mình": nó là gì, nó làm
-   loại thay đổi nào rẻ đi, bẫy khi dùng quá đà.
+2. Đọc mục tài liệu ghi trong plan. Mở file learning của plan (cùng 7 mục với các file đã có) và viết
+   mục 1 "Vấn đề", mục 2 "Khái niệm chính".
 3. Refactor bằng bước nhỏ: sửa một chút, chạy test, xanh thì commit. Plan có hai phương án thì mỗi phương án một nhánh.
 4. Làm lại CR trên code mới, điền cột "sau refactor" trong nhật ký.
-5. Hoàn thành file learning của plan: điền bảng trước và sau, viết phần "Điều học được" và "Câu hỏi còn mở". Plan có lựa
-   chọn thì viết thêm một ADR trong `docs/adr/` (Architecture Decision Record: bối cảnh, các phương án, quyết định, cái
+5. Hoàn thành file learning của plan: mục 3 tới mục 7, từ "Áp dụng trong dự án" tới "Tự kiểm tra". Plan có lựa chọn OOP hay
+   FP thì viết thêm một ADR trong `docs/adr/` (Architecture Decision Record: bối cảnh, các phương án, quyết định, cái
    giá).
 
 ### Thứ tự làm 27 plan
@@ -336,8 +338,6 @@ kết. Tuần nào chậm thì giãn ra, nhưng giữ đúng thứ tự plan.
 
 Dự án xong khi bạn chứng minh được bằng số liệu rằng thiết kế mới làm thay đổi rẻ hơn, và giải thích được từng quyết
 định.
-
-Bài tổng kết: [tong-ket.md](tong-ket.md) (bản nháp).
 
 - [x] Cả 13 CR (hoặc các CR đã chọn làm) đều có số liệu trước và sau trong nhật ký đau.
 - [x] Cả 27 plan đều đạt dòng "Xong khi" của mình, và cả 27 file learning đều đã viết xong.
