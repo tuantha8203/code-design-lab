@@ -59,7 +59,7 @@ public class OrderService {
         }
 
         // 5. lưu đơn
-        Order order = new Order(0, customer, new PaidState(), pricedCart.coupons(), paymentService.selectedGateway(), shippingMethod, price, LocalDate.now(clock), lines);
+        Order order = new Order(0, customer, OrderStatus.PAID, pricedCart.coupons(), paymentService.selectedGateway(), shippingMethod, price, LocalDate.now(clock), lines);
         Order savedOrder = order.withId(orderRepository.insert(order));
 
         // 6. lưu mã đã dùng, dòng hàng, trừ kho
@@ -79,11 +79,11 @@ public class OrderService {
     }
 
     public void shipOrder(long id) {
-        orderRepository.updateState(id, getOrder(id).state().ship());
+        orderRepository.updateStatus(id, getOrder(id).status().moveTo(OrderStatus.SHIPPING));
     }
 
     public void completeOrder(long id) {
-        orderRepository.updateState(id, getOrder(id).state().complete());
+        orderRepository.updateStatus(id, getOrder(id).status().moveTo(OrderStatus.COMPLETED));
     }
 
     /*
@@ -93,12 +93,12 @@ public class OrderService {
      */
     public void cancelOrder(long id) {
         Order order = getOrder(id);
-        OrderState cancelled = order.state().cancel();
+        OrderStatus cancelled = order.status().moveTo(OrderStatus.CANCELLED);
         Money total = order.price().total();
 
         // Mã cố định theo đơn, để gọi lại thì cổng nhận ra là lần hoàn tiền cũ
         paymentService.refund(order.paymentGateway(), "REFUND-" + id, total);
-        orderRepository.updateState(id, cancelled);
+        orderRepository.updateStatus(id, cancelled);
         for (OrderLine line : order.lines()) {
             productRepository.increaseStock(line.sku(), line.quantity().value());
         }

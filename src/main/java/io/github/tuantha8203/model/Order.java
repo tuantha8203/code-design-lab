@@ -6,7 +6,7 @@ import java.util.List;
 public record Order(
         long id, // Mã đơn hàng, 0 nghĩa là chưa lưu
         String customer,
-        OrderState state,
+        OrderStatus status,
         List<AppliedCoupon> coupons, // Các mã đã áp, rỗng nếu không dùng mã
         String paymentGateway, // Cổng đã thu tiền, hoàn tiền phải qua đúng cổng này
         ShippingMethod shippingMethod,
@@ -22,6 +22,6 @@ public record Order(
 
     // Trả về đơn mới mang id do database sinh ra, đơn cũ giữ nguyên
     public Order withId(long newId) {
-        return new Order(newId, customer, state, coupons, paymentGateway, shippingMethod, price, createdOn, lines);
+        return new Order(newId, customer, status, coupons, paymentGateway, shippingMethod, price, createdOn, lines);
     }
 }

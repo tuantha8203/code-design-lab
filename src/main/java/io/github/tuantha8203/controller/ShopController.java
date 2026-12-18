@@ -187,7 +187,7 @@ public class ShopController {
         if (parts[0].equals("order") && parts[1].equals("show")) {
             long id = Long.parseLong(parts[2]);
             Order order = orderService.getOrder(id);
-            return "order " + order.id() + " " + order.customer() + " " + order.state().name() + " total=" + order.price().total().amount();
+            return "order " + order.id() + " " + order.customer() + " " + order.status() + " total=" + order.price().total().amount();
         }
         if (parts[0].equals("order") && parts[1].equals("ship")) {
             long id = Long.parseLong(parts[2]);

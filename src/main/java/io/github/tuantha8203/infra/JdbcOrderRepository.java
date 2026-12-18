@@ -5,8 +5,7 @@ import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
-import io.github.tuantha8203.model.OrderState;
-import io.github.tuantha8203.model.OrderStates;
+import io.github.tuantha8203.model.OrderStatus;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.model.ShippingMethods;
@@ -28,7 +27,7 @@ import java.util.Optional;
 public class JdbcOrderRepository implements OrderRepository, CouponUsage, OrderHistory, ReportQueries {
 
     // Đơn đã hủy thì không tính vào lượt dùng mã, số đơn của khách, và các báo cáo
-    private static final String NOT_CANCELLED = "orders.status <> 'CANCELLED'";
+    private static final String NOT_CANCELLED = "orders.status <> '" + OrderStatus.CANCELLED + "'";
 
     private final Database database;
 
@@ -42,7 +41,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, OrderH
         String sql = "INSERT INTO orders (customer, status, subtotal, discount, shipping, total, created_on, shipping_method, payment_gateway) " + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, order.customer());
-            statement.setString(2, order.state().name());
+            statement.setString(2, order.status().name());
             statement.setLong(3, order.price().subtotal().amount());
             statement.setLong(4, order.price().discount().amount());
             statement.setLong(5, order.price().shipping().amount());
@@ -97,7 +96,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, OrderH
                 if (!row.next()) {
                     return Optional.empty();
                 }
-                return Optional.of(new Order(row.getLong("id"), row.getString("customer"), OrderStates.byName(row.getString("status")), findCoupons(row.getLong("id")), row.getString("payment_gateway"), ShippingMethods.byName(row.getString("shipping_method")), toPrice(row), row.getObject("created_on", LocalDate.class), lines));
+                return Optional.of(new Order(row.getLong("id"), row.getString("customer"), OrderStatus.valueOf(row.getString("status")), findCoupons(row.getLong("id")), row.getString("payment_gateway"), ShippingMethods.byName(row.getString("shipping_method")), toPrice(row), row.getObject("created_on", LocalDate.class), lines));
             }
         } catch (SQLException e) {
             throw new RepositoryException(e);
@@ -186,10 +185,10 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, OrderH
     }
 
     @Override
-    public void updateState(long id, OrderState state) {
+    public void updateStatus(long id, OrderStatus status) {
         String sql = "UPDATE orders SET status = ? WHERE id = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, state.name());
+            statement.setString(1, status.name());
             statement.setLong(2, id);
             statement.executeUpdate();
         } catch (SQLException e) {
@@ -255,7 +254,7 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, OrderH
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
                     List<OrderLine> lines = this.findLines(row.getLong("id"));
-                    orders.add(new Order(row.getLong("id"), row.getString("customer"), OrderStates.byName(row.getString("status")), findCoupons(row.getLong("id")), row.getString("payment_gateway"), ShippingMethods.byName(row.getString("shipping_method")), toPrice(row), row.getObject("created_on", LocalDate.class), lines));
+                    orders.add(new Order(row.getLong("id"), row.getString("customer"), OrderStatus.valueOf(row.getString("status")), findCoupons(row.getLong("id")), row.getString("payment_gateway"), ShippingMethods.byName(row.getString("shipping_method")), toPrice(row), row.getObject("created_on", LocalDate.class), lines));
                 }
             }
         } catch (SQLException e) {

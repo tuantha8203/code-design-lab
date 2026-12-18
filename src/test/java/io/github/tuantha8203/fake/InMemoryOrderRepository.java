@@ -1,11 +1,10 @@
 package io.github.tuantha8203.fake;
 
 import io.github.tuantha8203.model.AppliedCoupon;
-import io.github.tuantha8203.model.CancelledState;
 import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
-import io.github.tuantha8203.model.OrderState;
+import io.github.tuantha8203.model.OrderStatus;
 import io.github.tuantha8203.repository.CouponUsage;
 import io.github.tuantha8203.repository.OrderRepository;
 
@@ -23,7 +22,7 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
     @Override
     public long insert(Order order) {
         long id = orders.size() + 1;
-        orders.put(id, copy(order, id, order.state(), List.of(), List.of()));
+        orders.put(id, copy(order, id, order.status(), List.of(), List.of()));
         return id;
     }
 
@@ -32,7 +31,7 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
         Order order = orders.get(orderId);
         List<AppliedCoupon> coupons = new ArrayList<>(order.coupons());
         coupons.add(coupon);
-        orders.put(orderId, copy(order, orderId, order.state(), coupons, order.lines()));
+        orders.put(orderId, copy(order, orderId, order.status(), coupons, order.lines()));
     }
 
     @Override
@@ -40,7 +39,7 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
         Order order = orders.get(orderId);
         List<OrderLine> lines = new ArrayList<>(order.lines());
         lines.add(line);
-        orders.put(orderId, copy(order, orderId, order.state(), order.coupons(), lines));
+        orders.put(orderId, copy(order, orderId, order.status(), order.coupons(), lines));
     }
 
     @Override
@@ -59,9 +58,9 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
     }
 
     @Override
-    public void updateState(long id, OrderState state) {
+    public void updateStatus(long id, OrderStatus status) {
         Order order = orders.get(id);
-        orders.put(id, copy(order, id, state, order.coupons(), order.lines()));
+        orders.put(id, copy(order, id, status, order.coupons(), order.lines()));
     }
 
     // Chỉ để test kiểm tra có những đơn nào
@@ -70,10 +69,10 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
     }
 
     private static boolean uses(Order order, CouponCode couponCode) {
-        return !order.state().equals(new CancelledState()) && order.coupons().stream().anyMatch(coupon -> coupon.code().equals(couponCode));
+        return order.status() != OrderStatus.CANCELLED && order.coupons().stream().anyMatch(coupon -> coupon.code().equals(couponCode));
     }
 
-    private static Order copy(Order order, long id, OrderState state, List<AppliedCoupon> coupons, List<OrderLine> lines) {
-        return new Order(id, order.customer(), state, coupons, order.paymentGateway(), order.shippingMethod(), order.price(), order.createdOn(), lines);
+    private static Order copy(Order order, long id, OrderStatus status, List<AppliedCoupon> coupons, List<OrderLine> lines) {
+        return new Order(id, order.customer(), status, coupons, order.paymentGateway(), order.shippingMethod(), order.price(), order.createdOn(), lines);
     }
 }

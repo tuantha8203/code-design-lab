@@ -3,7 +3,7 @@ package io.github.tuantha8203.repository;
 import io.github.tuantha8203.model.AppliedCoupon;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
-import io.github.tuantha8203.model.OrderState;
+import io.github.tuantha8203.model.OrderStatus;
 
 import java.util.Optional;
 
@@ -19,5 +19,5 @@ public interface OrderRepository {
 
     Optional<Order> findById(long id);
 
-    void updateState(long id, OrderState state);
+    void updateStatus(long id, OrderStatus status);
 }

@@ -7,11 +7,9 @@ import io.github.tuantha8203.fake.InMemoryProductRepository;
 import io.github.tuantha8203.fake.RecordingNotifier;
 import io.github.tuantha8203.fake.RecordingPaymentGateway;
 import io.github.tuantha8203.fake.RecordingRefund;
-import io.github.tuantha8203.model.CancelledState;
 import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
-import io.github.tuantha8203.model.OrderState;
-import io.github.tuantha8203.model.PaidState;
+import io.github.tuantha8203.model.OrderStatus;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.model.ShopException;
@@ -54,8 +52,8 @@ class OrderServiceCancelTest {
         orderService.checkout("alice", List.of());
     }
 
-    private void assertOrderAndStock(OrderState state, int stock) {
-        assertEquals(state, orders.findById(1).orElseThrow().state());
+    private void assertOrderAndStock(OrderStatus status, int stock) {
+        assertEquals(status, orders.findById(1).orElseThrow().status());
         assertEquals(stock, products.findBySku("SKU1").orElseThrow().getStock());
     }
 
@@ -65,7 +63,7 @@ class OrderServiceCancelTest {
         orderService.cancelOrder(1);
 
         assertEquals(List.of(new RecordingRefund.Call("REFUND-1", new Money(330000))), refund.calls);
-        assertOrderAndStock(new CancelledState(), 10);
+        assertOrderAndStock(OrderStatus.CANCELLED, 10);
         assertEquals(List.of(new RecordingNotifier.Sent("alice", 1, new Money(330000))), notifier.cancelled);
     }
 
@@ -76,7 +74,7 @@ class OrderServiceCancelTest {
 
         assertEquals(ErrorCode.REFUND_FAILED, assertThrows(ShopException.class, () -> orderService.cancelOrder(1)).code());
 
-        assertOrderAndStock(new PaidState(), 8);
+        assertOrderAndStock(OrderStatus.PAID, 8);
         assertEquals(List.of(), notifier.cancelled);
     }
 
@@ -85,7 +83,7 @@ class OrderServiceCancelTest {
     void stockFailsAfterRefund() {
         stockUpdateFails = true;
         assertThrows(IllegalStateException.class, () -> orderService.cancelOrder(1));
-        assertOrderAndStock(new CancelledState(), 8);
+        assertOrderAndStock(OrderStatus.CANCELLED, 8);
 
         assertEquals(ErrorCode.INVALID_STATUS, assertThrows(ShopException.class, () -> orderService.cancelOrder(1)).code());
         assertEquals(1, refund.calls.size());
