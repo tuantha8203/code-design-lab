@@ -26,6 +26,7 @@ cũng tính. File của SDK bên thứ ba không tính.
 | [CR11](cr/11-CR11-chuoi-kiem-tra-truoc-checkout.md)       | 10: 8 sửa + 1 migration + 1 test → 21: 8 sửa + 9 mới + 1 migration + 3 test | 24 (17 đoạn diff) → 34 đoạn diff, 0 trong `OrderService` | 0 bug; thứ tự luật viết cứng trong `checkout`; cờ bảo trì nằm trong `OrderService` → 0 bug; thứ tự nằm trong một danh sách ở `Main` | Shotgun Surgery, Duplicated Code, Long Method, Divergent Change                                                 |
 | [CR12](cr/12-CR12-rest-api.md)                            | 5: 2 sửa + 2 mới + 1 test mới → 5: 1 sửa + 2 mới + 2 test | 11 → 10, đều trong `Main` | 0 bug; phần "keo" 2 bản; lỗi là chuỗi; khoá chung làm mọi lệnh tuần tự → 0 bug; service không đổi; vẫn khóa chung | Duplicated Code, Switch Statements, Primitive Obsession, Large Class                                            |
 | [CR13](cr/13-CR13-doi-gia-hang-loat-va-hoan-tac.md)       | 5: 3 sửa + 1 mới + 1 test → 14: 8 sửa + 3 mới + 3 test | 9 → 16 đoạn diff | 0 bug; undo chỉ biết giá; lịch sử nằm trong bộ nhớ → 0 bug; lịch sử không biết loại thao tác; vẫn nằm trong bộ nhớ | Duplicated Code, Switch Statements, Large Class, Long Parameter List                                            |
+| [CR14](cr/14-CR14-flash-sale.md), chỉ làm trên `refactor` | 16: 4 sửa + 5 mới + 1 migration + 6 test, sau khi dọn đường 4 sửa + 2 mới | 12 đoạn diff, 0 trong luật tính giá | 0 bug; mỗi dòng trong giỏ thêm một câu truy vấn | Duplicated Code (hai bản dựng dòng hàng, đã gộp) |
 
 ## Tổng kết bản thô (13 CR)
 

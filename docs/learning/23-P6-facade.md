@@ -49,5 +49,5 @@ với interface nào, nó tự đặt ra một hàm đơn giản cho cả nhóm 
 
 - Khóa chung chỉ đúng khi chạy một tiến trình. Hai tiến trình cùng một database vẫn bán trùng được; cách đúng là transaction và trừ kho
   có điều kiện ở database.
-- `CartService.showCart` và `OrderService.checkout` vẫn cùng viết đoạn đổi giỏ hàng thành `OrderLine`.
+- `CartService.showCart` và `OrderService.checkout` vẫn cùng viết đoạn đổi giỏ hàng thành `OrderLine`. (Đã gộp vào `CartLines` ở CR14.)
 - `ShopController` vẫn có 12 tham số. Facade không phải thuốc cho việc này; plan P13 (Command) mới nhắm vào nó.

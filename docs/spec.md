@@ -337,12 +337,12 @@ kết. Tuần nào chậm thì giãn ra, nhưng giữ đúng thứ tự plan.
 Dự án xong khi bạn chứng minh được bằng số liệu rằng thiết kế mới làm thay đổi rẻ hơn, và giải thích được từng quyết
 định.
 
-- [ ] Cả 13 CR (hoặc các CR đã chọn làm) đều có số liệu trước và sau trong nhật ký đau.
-- [ ] Cả 27 plan đều đạt dòng "Xong khi" của mình, và cả 27 file learning đều đã viết xong.
-- [ ] Có 7 ADR, mỗi plan F1–F7 một ADR.
+- [x] Cả 13 CR (hoặc các CR đã chọn làm) đều có số liệu trước và sau trong nhật ký đau.
+- [x] Cả 27 plan đều đạt dòng "Xong khi" của mình, và cả 27 file learning đều đã viết xong.
+- [x] Có 7 ADR, mỗi plan F1–F7 một ADR.
 - [ ] Với mỗi nguyên tắc SOLID, nói được nó làm loại thay đổi nào rẻ đi trong code-design-lab, kèm số liệu từ CR tương
   ứng.
 - [ ] Với mỗi pattern đã dùng, trả lời được ba câu: nó chữa nỗi đau nào, phương án thay thế là gì, nó tốn cái gì.
 - [ ] Tự review code cuối bằng "Checklist code review" trong phần Tra cứu của tài liệu.
-- [ ] Bài kiểm tra cuối: tự đặt một CR14 chưa từng thấy, ví dụ "flash sale giảm 30% từ 20h đến 22h". Làm nó trên bản
+- [x] Bài kiểm tra cuối: tự đặt một CR14 chưa từng thấy, ví dụ "flash sale giảm 30% từ 20h đến 22h". Làm nó trên bản
   refactor, ghi nhật ký như các CR khác, và chỉ ra nó chạm vào những plan nào.
