@@ -1,67 +1,141 @@
-# Learning — P12. Template Method
+# P12. Template Method
 
-> **Plan:** [../plans/24-P12-template-method.md](../plans/24-P12-template-method.md) · **Spec:** [../spec.md](../spec.md)
+> **Plan:** [24-P12-template-method](../plans/24-P12-template-method.md) · **Nhóm:** Design pattern
 
-Viết phần "Tóm tắt" trước khi refactor, các phần còn lại sau khi refactor xong.
+**Nhớ một câu:** lớp cha giữ thứ tự các bước, lớp con chỉ điền những bước khác nhau.
 
-## Mục tiêu học
+## 1. Vấn đề
 
-Lớp cha cố định khung các bước, lớp con điền những bước khác nhau.
+Đã xuất được đơn hàng ra CSV, giờ cần thêm JSON. Bản code đầu tiên chép cả hàm rồi sửa phần ghi chữ:
 
-## Tóm tắt bằng lời của mình (trước khi refactor)
+```java
+public String exportCsv() {
+    StringBuilder sb = new StringBuilder("order_id,date,...");   // mở đầu
+    for (Order order : orders) { sb.append("\n")... }            // từng đơn
+    return sb.toString();
+}
+public String exportJson() {
+    StringBuilder sb = new StringBuilder("[");                   // mở đầu
+    for (int i = 0; i < orders.size(); i++) { ... }              // từng đơn
+    // kết thúc bằng "]"
+}
+```
 
-- **Vấn đề:** CSV và JSON cùng đi qua các bước "mở đầu, viết từng đơn, kết thúc", chỉ khác cách viết. Chép cả hàm để đổi định dạng thì
-  khung có bao nhiêu định dạng là bấy nhiêu bản; sửa khung phải sửa mọi bản.
-- **Nó là gì:** lớp cha viết khung một lần trong một hàm `final`, và để trống các bước khác nhau thành hàm `abstract`. Lớp con chỉ điền
-  các bước đó. Lớp cha gọi xuống lớp con, chứ lớp con không tự chạy khung.
-- **Nó làm loại thay đổi nào rẻ đi:** thêm một định dạng có cùng khung, và sửa khung cho mọi định dạng một lúc.
-- **Cách kia, composition:** class giữ khung nhận một object biết viết từng phần. Vẫn là "khung cố định, phần thay đổi để riêng", nhưng
-  hai bên là hai object rời nhau, không buộc nhau bằng `extends`.
-- **Bẫy khi dùng quá đà:** ép các định dạng không giống nhau vào một khung, rồi thêm ngoại lệ vào lớp cha cho từng lớp con. Hoặc dựng
-  lớp cha cho một khung mà `Collectors.joining` làm được trong một dòng.
+Hai hàm cùng một khung: mở đầu, viết từng đơn, kết thúc. Thêm định dạng thứ ba là chép khung lần nữa.
 
-**Muốn đổi định dạng lúc chương trình đang chạy thì cách nào làm được?** Composition (Strategy): class giữ khung chỉ cần nhận một object
-định dạng khác. Template Method thì khó, vì phần thay đổi nằm trong chính class của object, mà class của một object đã tạo thì không đổi
-được; phải tạo hẳn object khác. Kế thừa chốt lựa chọn lúc tạo object, composition thì chọn lúc nào cũng được.
+## 2. Khái niệm chính
 
-## So sánh ba cách
+### Template Method (hàm khuôn mẫu)
 
-Ở `ExportStylesTest`, cùng kết quả cho không đơn, một đơn và hai đơn.
+- **Là gì:** lớp cha viết các bước theo thứ tự trong một hàm `final`, và để trống vài bước thành hàm `abstract`. Lớp con
+  chỉ điền các bước trống.
+- **Ví dụ:** mẫu đơn xin việc in sẵn. Thứ tự các mục đã cố định, bạn chỉ điền vào chỗ trống.
+- **Trong code:**
 
-| | Template Method | Composition | Interface một hàm |
-| --- | --- | --- | --- |
-| Số dòng cho CSV + JSON | 49 | 51 | 15 |
-| Thêm một định dạng | 1 class, 4 hàm | 1 class, 4 hàm | 1 class, 1 hàm |
-| Đổi định dạng lúc đang chạy | Phải tạo object khác | Được | Được |
-| Sửa khung cho mọi định dạng | 1 chỗ | 1 chỗ | Từng class |
+```java
+abstract class Exporter {
+    final String export(List<Order> orders) {            // khung, lớp con không sửa được
+        StringBuilder sb = new StringBuilder(header());
+        for (int i = 0; i < orders.size(); i++) {
+            sb.append(beforeRow(i)).append(row(orders.get(i)));
+        }
+        return sb.append(footer()).toString();
+    }
+    abstract String header();                            // chỗ trống
+    abstract String beforeRow(int index);
+    abstract String row(Order order);
+    abstract String footer();
+}
+```
 
-**Chọn interface một hàm.** Khung chỉ là vòng lặp nối chuỗi, `Collectors.joining` đã làm sẵn. Hai cách đầu phải có bước
-`beforeRow(index)` vì CSV cần `\n` trước cả dòng đầu còn JSON thì không cần gì trước phần tử đầu: khung đang chiều theo từng định dạng.
+### Kế thừa và composition
 
-**Khi nào đổi ý:** khung có việc thật bên trong, ví dụ mở file, ghi dần từng đơn, đóng file kể cả lúc lỗi. Khi đó viết khung một lần,
-theo composition.
+- **Kế thừa** (`extends`): phần thay đổi nằm trong lớp con. Chọn lúc tạo object, sau đó không đổi được.
+- **Composition** (ghép object): class giữ khung **nhận** một object lo phần thay đổi. Đưa object khác vào là đổi được,
+  kể cả lúc đang chạy.
+- **Liên hệ:** viết khung theo composition thì chính là [Strategy](15-P7-strategy.md).
 
-## Trước và sau
+### Khung chung thật và khung giống tình cờ
 
-"Trước" là bản thô ở nhánh `naive-cr`.
+- **Là gì:** hai đoạn code trông giống nhau chưa chắc có chung khung.
+- **Cách thử:** xem ca danh sách rỗng. CSV ra một dòng tiêu đề, JSON ra `[]`. Tiêu đề CSV là một dòng như mọi dòng khác,
+  còn `[` thì không.
 
-| Chỉ số | Trước refactor | Sau refactor |
+## 3. Áp dụng trong dự án
+
+**Phần xuất đơn hàng không dùng Template Method.** Ba cách được viết thử trong `ExportStylesTest`, và khung chung phải
+có một bước gượng ép `beforeRow(index)`: CSV cần xuống dòng trước cả dòng đầu, JSON thì không cần gì trước phần tử đầu.
+
+Code thật dùng một interface một hàm, và để thư viện lo việc nối:
+
+```java
+public interface OrderExporter {                     // service/OrderExporter.java
+    String export(List<Order> orders);
+}
+
+// CsvExporter
+Stream.concat(Stream.of(HEADER), orders.stream().map(CsvExporter::row)).collect(joining("\n"));
+// JsonExporter
+items.stream().map(toJson).collect(joining(",", "[", "]"));
+```
+
+Quay lại tình huống ở mục 1: khung chép đi chép lại biến mất, vì nó chỉ là "nối các dòng", mà `joining` đã làm sẵn.
+
+**Chỗ dự án có dùng Template Method thật:** các bộ test hợp đồng. `PaymentGatewayContract` giữ các bước kiểm tra, lớp
+con chỉ điền cách tạo cổng thanh toán. Xem [S3](17-S3-liskov-substitution.md).
+
+## 4. Các cách đã cân nhắc
+
+| Cách | Được gì | Mất gì |
 | --- | --- | --- |
-| Số file phải sửa hoặc thêm khi làm CR9 | 4 | 6 (3 file của test) |
+| Template Method | Sửa khung một chỗ | Khung phải chiều từng định dạng; 49 dòng |
+| Composition | Như trên, và đổi định dạng lúc chạy được | 51 dòng |
+| **Interface một hàm và `joining`** | 15 dòng, mỗi định dạng một hàm | Không có khung chung để sửa một lần |
+
+**Chọn cách này vì:** khung ở đây chỉ là nối chuỗi, thư viện đã có.
+
+## 5. Khi nào dùng, khi nào không
+
+- **Nên dùng khi:** thứ tự các bước cố định và có việc thật bên trong, ví dụ mở file, ghi dần, luôn đóng file kể cả khi
+  lỗi.
+- **Không nên dùng khi:** khung chỉ là một vòng lặp mà thư viện làm được trong một dòng.
+- **Bẫy:** lớp cha có thêm `if` hoặc hàm chỉ để chiều một lớp con. Đó là dấu hiệu khung không chung thật.
+
+## 6. Kết quả
+
+| Chỉ số | Trước | Sau |
+| --- | --- | --- |
 | Dòng đổi trong code cũ | +130 -13 | +12 -4 |
 | Chỗ phải chạm khi thêm định dạng thứ ba | 3, và chép khung | 2 |
-| Bug sinh ra khi làm CR9 | 0 | 0 |
-| Thời gian làm CR9 (giờ) | không đo | không đo |
+| Số file phải sửa hoặc thêm | 4 | 6 (3 file của test) |
 
-## Điều học được (sau khi refactor)
+**Còn mở:** đọc mọi đơn để xuất đang tốn 1 + 2N câu truy vấn cho N đơn.
 
-- **Hai đoạn code trông giống nhau chưa chắc có chung khung.** Trường hợp danh sách rỗng là chỗ dễ lộ ra nhất.
-- **Học một pattern cũng là học lúc không dùng nó.** Viết thử ra rồi đếm thì dễ quyết định hơn là tranh luận.
-- **Template Method có thật ở quanh đây:** các contract test (`PaymentGatewayContract`) là lớp cha giữ các bước kiểm tra, lớp con chỉ
-  điền cách tạo object. Chỗ đó khung là thật nên kế thừa hợp lý.
-- **Tách theo luật, không theo chủ đề.** "Báo cáo" và "xuất dữ liệu" nghe giống nhau, nhưng một bên bỏ đơn đã hủy, một bên giữ.
+## 7. Tự kiểm tra
 
-## Câu hỏi còn mở
+**Câu 1.** Vì sao hàm khung nên là `final`?
 
-- `findAll` chạy 1 + 2N câu truy vấn, mỗi câu một kết nối mới. Bản thô chỉ cần 3 câu.
-- `ShopController` giờ có 13 tham số. (P13)
+<details>
+<summary>Đáp án</summary>
+
+Để lớp con không ghi đè được thứ tự các bước. Ghi đè được thì khung không còn bảo đảm điều gì.
+
+</details>
+
+**Câu 2.** Muốn người dùng đổi định dạng xuất trong lúc chương trình đang chạy. Template Method hay composition?
+
+<details>
+<summary>Đáp án</summary>
+
+Composition. Chỉ cần đưa object định dạng khác vào. Với Template Method thì phải tạo hẳn một object của lớp con khác.
+
+</details>
+
+**Câu 3.** Lớp cha có dòng `if (this instanceof JsonExporter)`. Dấu hiệu này nói gì?
+
+<details>
+<summary>Đáp án</summary>
+
+Khung không chung thật. Lớp cha đang phải biết về lớp con, ngược với ý của pattern.
+
+</details>

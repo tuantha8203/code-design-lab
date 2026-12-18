@@ -1,58 +1,130 @@
-# Learning — P8. Specification
+# P8. Specification
 
-> **Plan:** [../plans/13-P8-specification.md](../plans/13-P8-specification.md) · **Spec:** [../spec.md](../spec.md)
+> **Plan:** [13-P8-specification](../plans/13-P8-specification.md) · **Nhóm:** Design pattern
 
-Viết phần "Tóm tắt" trước khi refactor, các phần còn lại sau khi refactor xong.
+**Nhớ một câu:** biến mỗi điều kiện thành một object, để ghép, dùng lẻ và hỏi lý do được.
 
-## Mục tiêu học
+## 1. Vấn đề
 
-Mỗi điều kiện nghiệp vụ là một object, ghép được bằng `and`, `or`, `not`.
+Bốn luật áp mã nằm trong một hàm, gặp lỗi đầu tiên là dừng:
 
-## Tóm tắt bằng lời của mình (trước khi refactor)
+```java
+private static void checkUsable(CouponFacts facts, Money goodsAmount, LocalDate today) {
+    if (today.isAfter(coupon.getExpiresOn())) throw new ShopException(ErrorCode.COUPON_EXPIRED);
+    if (goodsAmount.isLessThan(coupon.getMinOrder())) throw new ShopException(ErrorCode.COUPON_MIN_ORDER_NOT_MET);
+    if (facts.usedByCustomer() > 0) throw new ShopException(ErrorCode.COUPON_ALREADY_USED);
+    if (facts.totalUses() >= coupon.getMaxUses()) throw new ShopException(ErrorCode.COUPON_USAGE_LIMIT_REACHED);
+}
+```
 
-- **Nó là gì:** mỗi điều kiện nghiệp vụ là một object, ghép được với nhau thành điều kiện lớn hơn.
-    - Điều kiện trở thành dữ liệu: đặt tên được, test riêng được, đưa vào danh sách được.
-    - Trả về danh sách lý do không thỏa, thay vì ném lỗi ở lý do đầu tiên.
-- **Nó làm loại thay đổi nào rẻ đi:** dùng cùng các điều kiện theo nhiều cách khác nhau.
-    - Nơi này cần đủ bốn luật, nơi khác chỉ cần hai.
-    - Nơi này cần lỗi đầu tiên, nơi khác cần mọi lý do.
-- **Bẫy khi dùng quá đà:**
-    - Tách khi các điều kiện luôn chạy cùng nhau, ở một nơi: bốn `if` liền nhau dễ đọc hơn bốn object.
-    - `or` và `not` làm mất lý do: `not(còn hạn)` sai thì báo gì cho khách?
-    - Quên rằng thứ tự các điều kiện là một phần của yêu cầu.
+Hàm này không làm được hai việc:
 
-## Trước và sau
+- Mã vừa hết hạn vừa hết lượt thì chỉ báo được một lý do.
+- Admin muốn lọc "mã còn hạn và còn lượt", tức là chỉ hai trong bốn luật, thì không dùng lại được.
 
-Code thật không đổi, nên bảng này so hai cách trong `CouponRuleStylesTest`.
+Câu hỏi của bài này: hai việc đó có đáng để đổi cấu trúc không?
 
-| Chỉ số | `checkUsable` (giữ lại) | Specification |
+## 2. Khái niệm chính
+
+### Specification (điều kiện thành object)
+
+- **Là gì:** mỗi điều kiện nghiệp vụ là một object có tên, trả lời "thỏa hay không", và ghép được với nhau thành điều
+  kiện lớn hơn.
+- **Ví dụ:** bộ lọc khi tìm nhà: "dưới 5 triệu" **và** "gần trường". Mỗi bộ lọc dùng riêng được, ghép lại cũng được.
+- **Trong code:**
+
+```java
+interface CouponRule {
+    List<ErrorCode> violations(Context context);      // rỗng nghĩa là thỏa
+    default CouponRule and(CouponRule other) { ... }  // ghép hai luật, gom mọi lý do
+}
+
+CouponRule usable = NOT_EXPIRED.and(MIN_ORDER_MET).and(FIRST_USE).and(HAS_REMAINING_USES);
+CouponRule stillActive = NOT_EXPIRED.and(HAS_REMAINING_USES);      // dùng lại một phần
+```
+
+- **Dễ nhầm với:** [Chain of Responsibility](14-P9-chain-of-responsibility.md). Chuỗi đó có thứ tự và dừng ở chỗ chặn
+  đầu tiên. Specification ghép tự do và có thể gom mọi lý do.
+
+### `and`, `or`, `not`
+
+- **Là gì:** các phép ghép điều kiện.
+- **Lưu ý:** `and` thì gom lý do dễ dàng. `or` và `not` thì khó: "không phải (còn hạn)" mà sai thì báo khách lý do gì?
+
+### Predicate
+
+- **Là gì:** kiểu có sẵn trong Java cho hàm trả về đúng hoặc sai. Đây là Specification ở dạng đơn giản nhất, có sẵn
+  `and`, `or`, `negate`.
+
+## 3. Áp dụng trong dự án
+
+**Code thật không đổi, vẫn dùng `checkUsable`.** Specification được viết thử trong `CouponRuleStylesTest` và so với code
+thật trên cả 16 tổ hợp vi phạm: lỗi đầu tiên luôn giống nhau.
+
+| Việc | `checkUsable` | Specification |
 | --- | --- | --- |
-| Số dòng, không tính dòng trống và comment | 15 | 24 |
-| Thêm luật thứ năm | 1 chỗ: một `if` | 2 chỗ: luật mới và `.and(...)` |
-| Lỗi đầu tiên | Có | Có, giống nhau trên cả 16 tổ hợp vi phạm |
-| Mã nào áp được cho giỏ này | Có, phải bắt exception | Có |
-| Mọi lý do không thỏa | Không | Có |
-| Ghép lại một phần các luật | Không | Có |
+| Báo lỗi đầu tiên | Được | Được |
+| Báo mọi lý do | Không | Được |
+| Dùng một phần các luật | Không | Được |
+| Tìm các mã áp được cho giỏ này | Được, nhưng phải bắt exception | Được |
 
-## Quyết định
+Vậy Specification trả lời được cả hai việc ở mục 1. Nhưng chưa có yêu cầu nào cần hai việc đó.
 
-**Giữ `checkUsable`, không đưa Specification vào code thật.**
+## 4. Các cách đã cân nhắc
 
-- **Lý do:** nỗi đau gốc (luật bị chép 4 bản) đã được S1 và F3 chữa. Thêm luật mới hiện chỉ tốn một chỗ. Hai khả năng mà
-  Specification thêm được thì chưa CR nào cần.
-- **Cái giá:** mã sai nhiều điểm thì khách chỉ thấy điểm đầu tiên.
-- **Xem lại khi:** cần báo mọi lý do cùng lúc, hoặc có nơi thứ hai chỉ cần một phần các luật, ví dụ admin lọc mã còn hiệu lực.
+| Cách | Được gì | Mất gì |
+| --- | --- | --- |
+| **Giữ bốn `if` liền nhau** | 15 dòng, đọc một lượt là hiểu, thêm luật là thêm một `if` | Chỉ báo lỗi đầu tiên, không dùng lẻ được |
+| Specification | Ghép tự do, gom mọi lý do | 24 dòng, thêm luật phải nhớ ghép `.and(...)` |
 
-## Điều học được (sau khi refactor)
+**Chọn cách này vì:** nỗi đau ban đầu là luật bị chép nhiều bản, và nó đã được chữa khi gom về một chỗ
+([S1](03-S1-single-responsibility.md)). Khả năng mới thì chưa ai cần.
 
-- **Interface đáng giá nhất khi có sự lựa chọn lúc chạy.** `Discount` được chọn theo `type`, mỗi lần một loại. Bốn luật này
-  luôn chạy cùng nhau, nên tách ra chưa được gì.
-- **Nỗi đau có thể đã được chữa bởi plan khác.** Trước khi áp một pattern, hỏi lại: nỗi đau đó bây giờ còn không?
-- **Viết thử rồi mới biết pattern được gì.** Trước khi viết, tưởng `checkUsable` không trả lời được "mã nào áp được cho giỏ
-  này". Viết ra thì thấy nó làm được, chỉ kém gọn hơn.
-- **So trên mọi tổ hợp thì chắc hơn chọn vài ca.** Bốn luật chỉ có 16 tổ hợp, nên thử hết được cả thứ tự báo lỗi.
+## 5. Khi nào dùng, khi nào không
 
-## Câu hỏi còn mở
+- **Nên dùng khi:** cùng các điều kiện được ghép theo nhiều cách khác nhau, hoặc phải báo mọi lý do cùng lúc, ví dụ kiểm
+  tra một form.
+- **Không nên dùng khi:** vài điều kiện cố định, luôn chạy cùng nhau, và chỉ cần lỗi đầu tiên.
+- **Bẫy:** quên rằng thứ tự các điều kiện cũng là một phần của yêu cầu, vì nó quyết định khách thấy lỗi nào trước.
 
-- Các kiểm tra trước khi thanh toán ở CR11 (bảo trì, khách bị khóa, giới hạn số lượng) cũng là một chuỗi điều kiện. Chỗ đó có
-  đáng tách thành từng object không? (P9)
+## 6. Kết quả
+
+| Chỉ số | `checkUsable` | Specification |
+| --- | --- | --- |
+| Số dòng | 15 | 24 |
+| Chỗ phải sửa khi thêm luật thứ năm | 1 | 2 |
+
+Bài học chính: trước khi áp một pattern, hỏi lại "nỗi đau đó bây giờ còn không?".
+
+**Còn mở:** mã sai nhiều điểm thì khách chỉ thấy điểm đầu tiên. Xem lại khi có yêu cầu báo đủ lý do, hoặc khi admin cần
+lọc mã.
+
+## 7. Tự kiểm tra
+
+**Câu 1.** Form đăng ký phải báo cùng lúc "thiếu email" và "mật khẩu quá ngắn". Bốn `if` có `throw` có làm được không?
+
+<details>
+<summary>Đáp án</summary>
+
+Không. `throw` dừng ở lỗi đầu tiên. Cần mỗi luật trả về lỗi của nó rồi gom lại, đúng ý của Specification.
+
+</details>
+
+**Câu 2.** Viết bằng `Predicate` có sẵn thì mất gì so với `CouponRule` ở trên?
+
+<details>
+<summary>Đáp án</summary>
+
+Mất lý do. `Predicate` chỉ trả về đúng hoặc sai, không biết luật nào không thỏa.
+
+</details>
+
+**Câu 3.** Vì sao học pattern này mà lại không dùng?
+
+<details>
+<summary>Đáp án</summary>
+
+Vì chưa có yêu cầu nào cần khả năng nó thêm vào. Dùng thì chỉ thêm code để đọc. Biết nó tồn tại thì tới lúc cần sẽ nhận
+ra.
+
+</details>

@@ -1,50 +1,149 @@
-# Learning — F7. Mô hình hóa trạng thái bằng kiểu
+# F7. Mô hình hóa trạng thái bằng kiểu
 
-> **Plan:** [../plans/21-F7-mo-hinh-hoa-trang-thai-bang-kieu.md](../plans/21-F7-mo-hinh-hoa-trang-thai-bang-kieu.md) · **Spec:** [../spec.md](../spec.md)
+> **Plan:** [21-F7-mo-hinh-hoa-trang-thai-bang-kieu](../plans/21-F7-mo-hinh-hoa-trang-thai-bang-kieu.md) · **Nhóm:** OOP và FP
 
-Viết phần "Tóm tắt" trước khi refactor, các phần còn lại sau khi refactor xong.
+**Nhớ một câu:** tốt nhất là viết code sao cho điều sai không viết ra được.
 
-## Mục tiêu học
+## 1. Vấn đề
 
-"make illegal states unrepresentable": để compiler chặn trạng thái sai thay vì kiểm tra lúc chạy.
+Sau [bài State](20-P10-state.md), giao một đơn đã hủy thì bị chặn. Nhưng dòng code sai vẫn viết được, và chỉ lộ ra lúc
+chạy:
 
-## Tóm tắt bằng lời của mình (trước khi refactor)
+```java
+new CancelledState().ship();       // biên dịch bình thường, chạy mới ném INVALID_STATUS
+```
 
-- **Nó là gì:** làm cho điều sai không viết ra được, thay vì kiểm tra lúc chạy.
-    - Mỗi trạng thái là một kiểu riêng. Hàm chỉ nhận đúng kiểu nó cần, nên gọi sai thì không biên dịch được.
-    - Mỗi kiểu mang dữ liệu riêng của nó, ví dụ chỉ đơn đã hủy mới có ngày hủy.
-- **Nó làm loại thay đổi nào rẻ đi:** thêm một trạng thái, hoặc thêm dữ liệu cho một trạng thái.
-    - Với `sealed` và `switch` không có `default`, compiler chỉ ra mọi chỗ chưa xử lý trạng thái mới.
-    - Không phải viết test cho những bước chuyển không thể viết ra được.
-- **Bẫy khi dùng quá đà:**
-    - Các trạng thái không có dữ liệu riêng thì phải chép lại cùng các field cho từng kiểu.
-    - Tưởng là không cần kiểm tra lúc chạy nữa: dữ liệu từ database hay từ người dùng vẫn phải kiểm tra một lần ở cửa vào.
-    - Viết `default` trong `switch`, làm compiler im lặng khi có trạng thái mới.
+Thêm một vấn đề nữa: quên luật của một trạng thái mới cũng biên dịch được. Vì mặc định là từ chối, đơn rơi vào trạng
+thái đó sẽ kẹt luôn.
 
-## Trước và sau
+Và bốn trạng thái với ba bước chuyển đang tốn 6 file, 97 dòng.
 
-| Chỉ số | Trước (State pattern, P10) | Sau (`enum`) |
+## 2. Khái niệm chính
+
+### Make illegal states unrepresentable (điều sai không viết ra được)
+
+- **Là gì:** thiết kế kiểu dữ liệu để compiler từ chối trạng thái sai, thay vì viết `if` kiểm tra lúc chạy.
+- **Ví dụ:** phích cắm ba chấu không cắm ngược được. Không cần biển báo "đừng cắm ngược".
+
+### Mỗi trạng thái một kiểu
+
+- **Là gì:** không có một class `Order` chung với field trạng thái. Mỗi trạng thái là một kiểu, và hàm chỉ nhận đúng
+  kiểu nó cần:
+
+```java
+sealed interface Order permits PaidOrder, ShippingOrder, CompletedOrder, CancelledOrder { }
+
+static ShippingOrder ship(PaidOrder order) { ... }
+
+ship(cancelledOrder);              // không biên dịch được
+```
+
+- **Lợi ích thêm:** mỗi kiểu mang dữ liệu riêng. Chỉ `CancelledOrder` mới có ngày hủy.
+- **Giới hạn:** đơn đọc từ database lên thì compiler không biết nó đang ở trạng thái nào. Vẫn phải kiểm tra lúc chạy một
+  lần ở cửa vào.
+
+### Enum (danh sách giá trị cố định)
+
+- **Là gì:** kiểu chỉ có vài giá trị định sẵn. Gõ sai tên là không biên dịch được, khác với chuỗi.
+
+### Exhaustive switch (`switch` phủ hết mọi ca)
+
+- **Là gì:** `switch` dạng trả về giá trị, trên `enum` hoặc sealed type, mà không có `default`. Compiler bắt phải đủ mọi
+  ca.
+- **Lợi ích:** thêm một trạng thái là compiler chỉ ra chỗ còn thiếu. Viết `default` vào thì mất lợi ích này.
+
+## 3. Áp dụng trong dự án
+
+Cả luật nằm trong một file, `model/OrderStatus.java`:
+
+```java
+public enum OrderStatus {
+    PAID, SHIPPING, COMPLETED, CANCELLED;
+
+    private Set<OrderStatus> next() {
+        return switch (this) {                              // không có default
+            case PAID -> Set.of(SHIPPING, CANCELLED);
+            case SHIPPING -> Set.of(COMPLETED);
+            case COMPLETED, CANCELLED -> Set.of();
+        };
+    }
+
+    public OrderStatus moveTo(OrderStatus target) {
+        if (!next().contains(target)) {
+            throw new ShopException(ErrorCode.INVALID_STATUS);
+        }
+        return target;
+    }
+}
+```
+
+Quay lại mục 1, phần nào được giải quyết:
+
+- **Quên luật của trạng thái mới:** không biên dịch được nữa.
+- **6 file:** còn 1 file, đọc một lượt là thấy cả bảng.
+- **Giao đơn đã hủy:** vẫn chỉ bị chặn lúc chạy. Bù lại, test thử đủ cả 16 cặp trạng thái.
+
+## 4. Các cách đã cân nhắc
+
+| Cách | Được gì | Mất gì |
+| --- | --- | --- |
+| OOP: mỗi trạng thái một class (State) | Chứa được cách xử lý dài, khác nhau | 6 file; quên luật thì đơn bị kẹt, không ai báo |
+| **Ở giữa: `enum` và bảng chuyển** | 1 file, quên luật là không biên dịch | Bước sai chỉ bị chặn lúc chạy |
+| FP: mỗi trạng thái một kiểu | Bước sai không biên dịch được | Phải đổi qua lại với database bằng tay, thêm trạng thái phải sửa 6 chỗ |
+
+**Chọn cách này vì:** các trạng thái không có dữ liệu riêng hay cách xử lý riêng. Và lệnh nào cũng bắt đầu bằng việc đọc
+đơn từ database, nên cách FP vẫn phải kiểm tra lúc chạy; phần được compiler bảo vệ sau đó chỉ còn một, hai dòng. Chi
+tiết ở [ADR 06](../adr/06-F7-enum-cho-trang-thai-don-hang.md).
+
+## 5. Khi nào dùng, khi nào không
+
+- **Dùng `enum` khi:** trạng thái chỉ khác nhau ở bước được đi.
+- **Dùng mỗi trạng thái một kiểu khi:** mỗi trạng thái có dữ liệu riêng (mã vận đơn, lý do hủy) và object sống lâu trong
+  bộ nhớ.
+- **Dùng State khi:** mỗi trạng thái xử lý cùng một hành động theo cách dài và khác nhau.
+- **Bẫy:** tưởng có kiểu chặt rồi thì không cần kiểm tra lúc chạy nữa. Dữ liệu từ database và từ người dùng luôn phải
+  kiểm tra ở cửa vào.
+
+## 6. Kết quả
+
+| Chỉ số | Trước (State) | Sau (`enum`) |
 | --- | --- | --- |
 | Số file cho trạng thái đơn | 6 | 1 |
 | Số dòng | 97 | 26 |
-| Chỗ phải sửa khi thêm trạng thái "Đang hoàn tiền" | 4 | 3 |
 | Quên luật của trạng thái mới | Biên dịch được | Không biên dịch được |
 
-## Lựa chọn OOP hay FP
+Dùng một pattern rồi bỏ đi cũng là một kết quả. State không sai, chỉ lớn hơn bài toán.
 
-- **Phương án đã chọn:** `enum` cùng một bảng chuyển, nằm giữa hai phương án.
-- **Câu hỏi quyết định lựa chọn:** mỗi trạng thái có dữ liệu riêng hay cách xử lý riêng không? Không có thì một cái bảng là đủ.
-- **ADR:** [`docs/adr/06-F7-enum-cho-trang-thai-don-hang.md`](../adr/06-F7-enum-cho-trang-thai-don-hang.md)
+**Còn mở:** có nên thêm trạng thái "đang hoàn tiền" không? Nó để lại dấu vết nếu chương trình chết giữa lúc hoàn tiền,
+nhưng cần thêm lệnh để xử lý các đơn bị kẹt.
 
-## Điều học được (sau khi refactor)
+## 7. Tự kiểm tra
 
-- **Dùng pattern rồi bỏ đi cũng là một kết quả.** State pattern ở P10 không sai, chỉ là lớn hơn bài toán. Có test đầu-cuối nên bỏ đi
-  rất rẻ.
-- **"Mặc định là từ chối" có mặt trái.** Nó an toàn, nhưng làm compiler im lặng khi quên luật của trạng thái mới.
-- **Compiler chỉ bảo vệ được phần code sau cửa vào.** Dữ liệu từ database luôn phải kiểm tra lúc chạy ít nhất một lần.
-- **Muốn biết compiler có bắt được không thì thử biên dịch thật.** Thử năm chỗ sai thì hai chỗ vẫn lọt.
+**Câu 1.** `class User { String email; boolean emailVerified; }`. Làm sao để hàm gửi hóa đơn không thể nhận email chưa
+xác minh?
 
-## Câu hỏi còn mở
+<details>
+<summary>Đáp án</summary>
 
-- Có nên thêm `REFUNDING` vào code thật không? Nó để lại dấu vết khi chương trình chết giữa lúc hoàn tiền, nhưng cần thêm một lệnh để
-  xử lý các đơn bị kẹt.
+Tạo kiểu `VerifiedEmail`, chỉ tạo được sau khi xác minh, và cho hàm gửi hóa đơn nhận đúng kiểu đó.
+
+</details>
+
+**Câu 2.** Thêm `REFUNDING` vào `OrderStatus` mà quên sửa `next()`. Chuyện gì xảy ra?
+
+<details>
+<summary>Đáp án</summary>
+
+Không biên dịch được, vì `switch` thiếu một ca. Nếu có `default -> Set.of()` thì sẽ biên dịch được và đơn bị kẹt ở đó.
+
+</details>
+
+**Câu 3.** Vì sao cách "mỗi trạng thái một kiểu" chặt nhất mà lại không được chọn?
+
+<details>
+<summary>Đáp án</summary>
+
+Vì mọi lệnh đều đọc đơn từ database lên, và ở đó vẫn phải kiểm tra lúc chạy. Phần được lợi quá ít so với số chỗ phải
+viết thêm.
+
+</details>

@@ -1,81 +1,167 @@
-# Learning — S5. Dependency Inversion
+# S5. Dependency Inversion
 
-> **Plan:** [../plans/04-S5-dependency-inversion.md](../plans/04-S5-dependency-inversion.md) · **Spec:** [../spec.md](../spec.md)
+> **Plan:** [04-S5-dependency-inversion](../plans/04-S5-dependency-inversion.md) · **Nhóm:** SOLID
 
-Viết phần "Tóm tắt" trước khi refactor, các phần còn lại sau khi refactor xong.
+**Nhớ một câu:** luật nghiệp vụ không được biết tới database; nó chỉ nói "tôi cần gì", và database phải làm theo.
 
-## Mục tiêu học
+## 1. Vấn đề
 
-Nghiệp vụ không phụ thuộc hạ tầng; cả hai phụ thuộc một abstraction do phía nghiệp vụ định nghĩa. Đi kèm: dependency injection qua constructor, composition root, Repository.
-
-## Tóm tắt bằng lời của mình (trước khi refactor)
-
-- **Nó là gì:** luật nghiệp vụ không phụ thuộc vào công cụ (database, đồng hồ, email). Nghiệp vụ định nghĩa interface nói
-  "tôi cần gì", hạ tầng viết class làm theo interface đó.
-    - "Đảo ngược" là đảo chiều phụ thuộc: trước đây nghiệp vụ chạy theo class của database, giờ class của database phải
-      theo interface của nghiệp vụ.
-    - Khác với dependency injection. DI là truyền đồ từ ngoài vào qua constructor. Truyền vào một class PostgreSQL cụ thể
-      thì vẫn là DI, nhưng chưa phải DIP.
-    - Composition root là nơi duy nhất chọn bản cụ thể và ghép mọi thứ lại. Ở đây là `Main`.
-- **Nó làm loại thay đổi nào rẻ đi:** thay công cụ mà không đụng luật nghiệp vụ.
-    - Viết test cho luật mã: thay database bằng bản trong bộ nhớ, không cần bật Docker.
-    - Test theo ngày: đưa vào một đồng hồ đứng yên, kết quả không đổi theo ngày chạy.
-    - Đổi cách gửi thông báo: thêm một class mới và sửa `Main`.
-- **Bẫy khi dùng quá đà:**
-    - Tạo interface cho mọi class. Chỉ đáng tạo khi có ít nhất hai bản thật sự cần, tính cả bản dùng cho test. Nếu không
-      thì chỉ thêm một file phải mở khi đọc code.
-    - Interface chép y nguyên class JDBC, kể cả thứ chỉ database mới hiểu (`Connection`, `SQLException`). Khi đó nghiệp vụ
-      vẫn phụ thuộc hạ tầng, chỉ qua thêm một lớp.
-    - Bản in-memory cư xử khác bản thật: unit test xanh nhưng chạy thật lại sai. Vì vậy vẫn phải giữ test e2e.
-
-### Ba khái niệm đi cùng nhau
-
-| Khái niệm | Trả lời câu hỏi | Trong code |
-| --- | --- | --- |
-| DIP | Service được biết tới cái gì? Chỉ interface | `PricingService` biết `CouponRepository`, không biết `JdbcCouponRepository` |
-| DI | Đồ vào service bằng đường nào? Truyền qua constructor | `new PricingService(couponRepository, orderRepository, clock)` |
-| Composition root | Ai chọn bản cụ thể và lắp lại? Một nơi duy nhất | Constructor của `Main` |
-
-**Composition root** dịch sát là "gốc lắp ráp". *Composition* là lắp các object lại với nhau. *Root* là gốc: chương trình
-bắt đầu từ đây, và mọi object khác đều được tạo ra từ đây.
+Muốn kiểm tra một luật đơn giản, "mã hết hạn thì bị từ chối", phải bật Docker, chạy PostgreSQL, tạo bảng, thêm sản phẩm,
+thêm mã.
 
 ```java
-CouponRepository couponRepository = new JdbcCouponRepository(database);                              // chọn bản cụ thể
-PricingService pricingService = new PricingService(couponRepository, orderRepository, clock);       // lắp vào
+public class PricingService {
+    private final CouponRepository couponRepository;   // class chứa câu SQL của PostgreSQL
+
+    // ...
+    if (LocalDate.now().isAfter(coupon.getExpiresOn())) {   // tự hỏi đồng hồ của máy
+        throw new RuntimeException("COUPON_EXPIRED");
+    }
+}
 ```
 
-Luôn phải có ai đó viết `new JdbcCouponRepository`. Nếu service tự viết thì nó lại dính vào PostgreSQL, và interface thành
-vô ích. Dồn việc đó về `Main` thì các class còn lại không cần biết. Test là một nơi lắp khác: cùng `PricingService` đó,
-nhưng lắp với `InMemoryCouponRepository` và đồng hồ đứng yên.
+`PricingService` gắn chặt với hai thứ bên ngoài:
 
-## Trước và sau
+- **Database:** `CouponRepository` là class chạy SQL thật, không thay bằng thứ khác được.
+- **Đồng hồ:** test "mã hết hạn hôm nay vẫn dùng được" có thể đỏ nếu chạy đúng lúc nửa đêm.
 
-| Chỉ số | Trước refactor | Sau refactor |
+Email cũng vậy: nó chỉ in ra màn hình, nên không test nào biết có gửi hay không.
+
+## 2. Khái niệm chính
+
+### Nghiệp vụ và hạ tầng
+
+- **Nghiệp vụ:** luật của cửa hàng. Đổi sang database khác thì luật vẫn vậy. Ví dụ: mã hết hạn thì không dùng được.
+- **Hạ tầng:** công cụ để chương trình chạy được: database, đồng hồ, email, mạng.
+
+### Dependency Inversion Principle, DIP (nguyên tắc đảo chiều phụ thuộc)
+
+- **Là gì:** nghiệp vụ không phụ thuộc hạ tầng. Nghiệp vụ viết một interface nói nó cần gì, hạ tầng viết class làm theo
+  interface đó.
+- **"Đảo chiều" là đảo cái gì:** trước đây `PricingService` phải biết class của PostgreSQL. Giờ class của PostgreSQL
+  phải theo interface do phía nghiệp vụ đặt ra.
+- **Ví dụ:** bạn đặt ra chuẩn ổ cắm, hãng nào muốn bán đồ cho bạn thì làm phích theo chuẩn đó.
+
+### Dependency Injection, DI (truyền đồ từ ngoài vào)
+
+- **Là gì:** một class không tự `new` thứ nó cần, mà nhận qua constructor.
+- **Ví dụ:** `new PricingService(couponRepository, couponUsage, clock)`.
+- **Dễ nhầm với:** DIP. Truyền vào một class PostgreSQL cụ thể thì vẫn là DI, nhưng chưa phải DIP, vì vẫn không thay
+  được. Code cũ ở đây đúng là như vậy.
+
+### Repository (kho dữ liệu)
+
+- **Là gì:** interface để lấy và lưu dữ liệu mà không nói dữ liệu nằm ở đâu.
+- **Ví dụ:** `couponRepository.findByCode(code)`. Bên gọi không biết đằng sau là SQL hay một `Map` trong bộ nhớ.
+
+### Composition root (gốc lắp ráp)
+
+- **Là gì:** nơi duy nhất chọn class cụ thể và lắp các object lại với nhau. *Composition* là lắp ghép, *root* là gốc,
+  nơi chương trình bắt đầu.
+- **Vì sao cần:** luôn phải có ai đó viết `new JdbcCouponRepository(...)`. Dồn việc đó về một chỗ thì các class khác
+  không cần biết.
+- **Trong dự án:** constructor của `Main`.
+
+Ba từ hay bị lẫn, gom lại như sau:
+
+| Từ | Trả lời câu hỏi |
+| --- | --- |
+| DIP | Service được biết tới cái gì? Chỉ interface |
+| DI | Đồ vào service bằng đường nào? Qua constructor |
+| Composition root | Ai chọn bản cụ thể? Một nơi duy nhất |
+
+## 3. Áp dụng trong dự án
+
+Interface nằm ở package `repository`, không có chữ nào về SQL:
+
+```java
+public interface CouponRepository {
+    void insert(Coupon coupon);
+    Optional<Coupon> findByCode(CouponCode code);
+}
+```
+
+Class cụ thể nằm ở package `infra`, và chỉ `Main` biết tới nó:
+
+```java
+// Main, lúc chạy thật
+CouponRepository couponRepository = new JdbcCouponRepository(database);
+PricingService pricingService = new PricingService(couponRepository, orderRepository, Clock.systemDefaultZone());
+
+// Test, lắp cùng class đó với đồ khác
+PricingService pricing = new PricingService(new InMemoryCouponRepository(), orders, fixedClock);
+```
+
+Quay lại tình huống ở mục 1: test "mã hết hạn" giờ thêm một mã vào bộ nhớ, đưa vào một đồng hồ đứng yên ở ngày
+15/06/2026, rồi gọi hàm. Không cần Docker, và chạy lúc nửa đêm cũng ra cùng kết quả.
+
+## 4. Các cách đã cân nhắc
+
+| Cách | Được gì | Mất gì |
 | --- | --- | --- |
-| Số file code chính phải sửa khi làm CR4 | 1 | 0 |
-| Số file test mới khi làm CR4 | 1 | 7 (5 class giả dùng lại được, 2 class test) |
-| Thời gian làm CR4 (giờ) | không đo | không đo |
-| Bug sinh ra khi làm CR4 | 0 | 0 |
-| Unit test cho luật mã và tính tiền | 0 | 10 |
-| Unit test cho `checkout` | 0 | 4 |
-| Chạy được khi tắt Docker | 31 test | 45 test |
+| Giữ nguyên, test qua database thật | Không thêm file nào | Test chậm, cần Docker, không điều khiển được ngày |
+| Cho class giả kế thừa class SQL rồi ghi đè hàm | Không cần interface | Quên ghi đè một hàm thì lúc chạy mới lỗi |
+| **Interface ở phía nghiệp vụ, class SQL ở `infra`** | Thay được, thiếu hàm là không biên dịch | Thêm file, muốn xem code SQL phải nhảy thêm một bước |
+
+**Chọn cách này vì:** đã có hai bản thật sự cần dùng: bản PostgreSQL khi chạy và bản trong bộ nhớ khi test.
+
+## 5. Khi nào dùng, khi nào không
+
+- **Nên dùng khi:** luật nghiệp vụ đang gọi thẳng database, mạng, đồng hồ hoặc thư viện ngoài.
+- **Không nên dùng khi:** class chỉ có một bản và test cũng không cần thay nó. `CartService` không có interface riêng vì
+  lý do này.
+- **Bẫy:**
+    - Interface để lộ thứ của database, ví dụ hàm nhận `Connection` hoặc ném `SQLException`. Nghiệp vụ vẫn dính vào hạ
+      tầng.
+    - Bản trong bộ nhớ cư xử khác bản thật: test xanh mà chạy thật thì sai. Vẫn phải giữ vài test chạy với database
+      thật.
+
+## 6. Kết quả
+
+| Chỉ số | Trước | Sau |
+| --- | --- | --- |
+| Test cho luật mã, tính tiền và `checkout` không cần Docker | 0 | 14 |
 | Kiểm tra được "có gửi email không" | Không | Có |
-| `service` phụ thuộc `java.sql` hoặc class JDBC | Có, qua class JDBC | Không |
+| `service` phụ thuộc class JDBC | Có | Không |
 
-## Điều học được (sau khi refactor)
+**Còn mở:** chỉ bản giả của kho mã giảm giá được kiểm tra là cư xử giống bản thật. Giỏ hàng, sản phẩm và đơn hàng thì
+chưa, xem [S3](17-S3-liskov-substitution.md).
 
-- **DI chưa phải là DIP.** Trước đây repository cũng được truyền qua constructor, nhưng thứ truyền vào là class PostgreSQL,
-  nên vẫn không thay được khi test.
-- **Đồng hồ cũng là hạ tầng.** `LocalDate.now()` là một đầu vào ẩn. Đưa `Clock` vào thì test luôn sống ở ngày 15/06/2026.
-- **Interface giúp compiler canh class giả.** Ở bản thô, class giả quên override thì `NullPointerException` lúc chạy. Giờ
-  thiếu method là không biên dịch được.
-- **`Main` phình ra là đúng chỗ.** Mọi quyết định "dùng bản nào" dồn về một nơi, các class khác không cần biết.
-- **Unit test không thay được test e2e.** Bản in-memory do mình viết, nên có thể cư xử khác PostgreSQL mà unit test vẫn
-  xanh.
+## 7. Tự kiểm tra
 
-## Câu hỏi còn mở
+**Câu 1.** `class OrderService { OrderService(PostgresOrderRepository repo) }` có phải DI không? Có phải DIP không?
 
-- `InMemoryOrderRepository` phải có 3 method báo cáo chỉ để ném `UnsupportedOperationException`. Tách interface theo người
-  dùng có hết không? (S4)
-- Làm sao chắc bản in-memory và bản JDBC cư xử giống nhau? (S3)
-- Phần tính giá vẫn cần 2 class giả. Nếu nó chỉ nhận dữ liệu và trả kết quả thì có còn cần class giả nào không? (F3)
+<details>
+<summary>Đáp án</summary>
+
+Là DI, vì nhận qua constructor. Không phải DIP, vì `OrderService` vẫn biết class của PostgreSQL và không thay được.
+
+</details>
+
+**Câu 2.** Vì sao `LocalDate.now()` viết trong luật nghiệp vụ lại là vấn đề?
+
+<details>
+<summary>Đáp án</summary>
+
+Nó là một đầu vào ẩn. Nhìn chữ ký hàm không thấy, test không điều khiển được, và cùng tham số mà hôm sau ra kết quả
+khác.
+
+</details>
+
+**Câu 3.** Interface nên đặt ở package của nghiệp vụ hay của hạ tầng?
+
+<details>
+<summary>Đáp án</summary>
+
+Của nghiệp vụ, vì nghiệp vụ là bên đặt ra yêu cầu. Đặt ở hạ tầng thì nghiệp vụ lại phải import hạ tầng.
+
+</details>
+
+**Câu 4.** Có nên tạo interface cho mọi class không?
+
+<details>
+<summary>Đáp án</summary>
+
+Không. Chỉ khi có ít nhất hai bản thật sự cần, tính cả bản dùng trong test. Còn lại chỉ thêm file phải mở khi đọc.
+
+</details>

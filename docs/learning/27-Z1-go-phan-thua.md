@@ -1,52 +1,129 @@
-# Learning — Z1. Gỡ phần thừa
+# Z1. Gỡ phần thừa
 
-> **Plan:** [../plans/27-Z1-go-phan-thua.md](../plans/27-Z1-go-phan-thua.md) · **Spec:** [../spec.md](../spec.md)
+> **Plan:** [27-Z1-go-phan-thua](../plans/27-Z1-go-phan-thua.md) · **Nhóm:** Gỡ phần thừa
 
-Viết phần "Tóm tắt" trước khi refactor, các phần còn lại sau khi refactor xong.
+**Nhớ một câu:** mỗi lớp trừu tượng phải trả lời được "mày đang chữa nỗi đau nào?", không trả lời được thì gỡ.
 
-## Mục tiêu học
+## 1. Vấn đề
 
-Over-engineering cũng là accidental complexity. Mỗi abstraction phải trả được cái giá của nó.
+Sau 26 bài, dự án có 119 file và 18 interface. Trong đó có file này:
 
-## Tóm tắt bằng lời của mình (trước khi refactor)
+```java
+public interface OrderHistory {
+    int countByCustomer(String customer);
+}
+```
 
-- **Vấn đề:** mỗi interface, mỗi pattern là thêm một file để mở và một bước nhảy khi đọc. Nếu nó không làm thay đổi nào rẻ đi thì đó là
-  độ phức tạp ta tự thêm vào, bài toán không đòi hỏi.
-- **Nó là gì:** bắt từng thứ trả lời "mày đang chữa nỗi đau nào?". Không trả lời được thì gỡ: gộp lại chỗ dùng nó, hoặc xóa.
-- **Nó làm loại thay đổi nào rẻ đi:** mọi thay đổi, vì có ít thứ phải đọc và phải sửa theo hơn.
-- **Gỡ an toàn nhờ test:** không đổi hành vi thì golden và test đầu-cuối phải giữ nguyên.
-- **Bẫy khi dùng quá đà:** đếm số class cài đặt rồi gỡ máy móc; gỡ cả thứ giữ hướng phụ thuộc; gỡ những thứ khó đọc lúc đầu nhưng đang
-  chữa một nỗi đau có thật.
+Một hàm, một class cài đặt, một nơi dùng. Người đọc gặp `OrderHistory` thì phải mở file, tìm class cài nó, rồi mới biết
+nó chỉ đếm số đơn của khách. Ba bước nhảy cho một câu hỏi.
 
-**Vì sao `OrderHistory` nên gỡ còn `CustomerRepository` nên giữ?** Cả hai đều có một bản cài đặt và cùng ngăn `service` phụ thuộc vào
-`infra`. Khác nhau ở chỗ có cách nào rẻ hơn để giữ được điều đó không. `OrderHistory` chỉ có một hàm và một nơi dùng, nên truyền thẳng một
-hàm là đủ, không cần đặt tên thành một file. `CustomerRepository` có bốn hàm đi cùng nhau và ba nơi dùng; thay bằng hàm thì phải truyền lẻ
-từng cái, và "nơi lưu khách hàng" không còn là một khái niệm có tên.
+Còn `Product` thì có bốn hàm `set...` mà không ai gọi. Chúng làm người đọc tưởng sản phẩm có thể bị sửa ở đâu đó.
 
-## Trước và sau
+## 2. Khái niệm chính
 
-| Chỉ số | Trước refactor | Sau refactor |
+### Over-engineering (làm quá tay)
+
+- **Là gì:** thêm cấu trúc cho một nhu cầu chưa có.
+- **Ví dụ:** xây bãi đỗ xe 5 tầng cho tiệm tạp hóa có hai khách một ngày.
+
+### Độ phức tạp vốn có và độ phức tạp tự thêm
+
+- **Vốn có (essential):** do bài toán đòi hỏi. Luật khuyến mãi có bốn điều kiện thì code phải có bốn điều kiện.
+- **Tự thêm (accidental):** do cách làm của mình. Interface chỉ có một bản và không ai cần thay là loại này.
+
+### Abstraction (lớp trừu tượng)
+
+- **Là gì:** che chi tiết sau một cái tên: interface, lớp bọc, hàm chung.
+- **Cái giá:** thêm một file để mở và một bước nhảy khi đọc. Nó phải làm cho một thay đổi nào đó rẻ đi thì mới đáng.
+
+### Code chết
+
+- **Là gì:** code không ai gọi, cột không ai đọc.
+- **Vì sao hại:** người đọc không biết là nó chết, nên vẫn phải tính tới nó.
+
+### YAGNI (You Aren't Gonna Need It)
+
+- **Là gì:** chưa cần thì đừng làm. Không thêm vào luôn rẻ hơn gỡ ra.
+
+## 3. Áp dụng trong dự án
+
+`FirstOrderLimitRule` nhận thẳng một hàm, không cần interface riêng:
+
+```java
+public FirstOrderLimitRule(ToIntFunction<String> orderCountOf) { ... }      // tên khách → số đơn
+
+new FirstOrderLimitRule(orderRepository::countByCustomer);                  // trong Main
+new FirstOrderLimitRule(customer -> 0);                                     // trong test
+```
+
+Quay lại mục 1: `OrderHistory` biến mất, luật vẫn không biết gì về database, và test không cần class giả.
+
+Những thứ khác cũng được gỡ:
+
+- Các hàm `set...` của `Product`. Nhờ vậy `Product` thành bất biến, và việc cache dùng chung một object mới thật sự an
+  toàn.
+- Cột `orders.coupon_code` không còn ai đọc. Migration tự dừng nếu còn mã chưa được chép sang bảng mới, để không mất dữ
+  liệu.
+
+**Không phải thứ gì ít dùng cũng gỡ.** `CustomerRepository` cũng chỉ có một class cài đặt, nhưng có bốn hàm đi cùng
+nhau, ba nơi dùng, và nó ngăn luật nghiệp vụ dính vào database. Thay bằng hàm thì phải truyền lẻ từng cái.
+
+## 4. Các cách đã cân nhắc
+
+| Cách | Được gì | Mất gì |
+| --- | --- | --- |
+| Để nguyên | Không rủi ro | Người đọc trả giá mỗi ngày |
+| Gỡ mọi interface chỉ có một bản | Luật đơn giản | Gỡ nhầm cả thứ đang giữ nghiệp vụ tách khỏi database |
+| **Hỏi từng thứ: đang chữa nỗi đau nào?** | Gỡ đúng thứ thừa | Phải xem từng cái |
+
+**Chọn cách này vì:** số bản cài đặt chỉ giúp tìm ra ứng viên, không đủ để kết luận.
+
+## 5. Khi nào dùng, khi nào không
+
+- **Nên gỡ khi:** không gắn với nỗi đau nào, không ai gọi, hoặc có cách nhẹ hơn giữ được cùng lợi ích.
+- **Không nên gỡ khi:** chỉ vì lúc đầu đọc thấy khó, trong khi nó đang chữa một vấn đề có thật.
+- **Bẫy:** gỡ khi chưa có test. Phải có lưới an toàn ([NT1](01-NT1-luoi-an-toan.md)) mới biết hành vi không đổi.
+
+## 6. Kết quả
+
+| Chỉ số | Trước | Sau |
 | --- | --- | --- |
 | Số file code chính | 119 | 118 |
-| Số dòng code chính | 4.085 | 4.060 |
 | Số interface | 18 | 17 |
-| Interface mà `JdbcOrderRepository` cài đặt | 4 | 3 |
 | Field sửa được của `Product` | 5 | 0 |
 | Cột không ai dùng trong `orders` | 1 | 0 |
-| Số test | 380 | 383 |
 
-## Điều học được (sau khi refactor)
+Phần thừa ít, vì nhiều thứ đã bị từ chối từ trước: `CheckoutService`, Template Method cho việc xuất file,
+`interface Command`, và các class trạng thái.
 
-- **Phần thừa ít hơn tôi tưởng, vì đã từ chối nhiều thứ dọc đường:** `CheckoutService` (P6), Template Method (P12), `interface Command`
-  (P13), và State pattern bị gỡ ở F7. Không thêm vào thì rẻ hơn gỡ ra.
-- **Interface một hàm, một nơi dùng là dấu hiệu rõ nhất.** Một tham số kiểu hàm giữ được cùng hướng phụ thuộc, và test chỉ cần
-  `customer -> 0` thay cho một class giả.
-- **Đếm số class cài đặt là để tìm ứng viên, không phải để kết luận.** `CustomerRepository` cũng chỉ có một bản cài đặt nhưng đáng giữ.
-- **Code chết che mất một tính chất tốt.** Bỏ bốn hàm `set...` không ai gọi thì `Product` thành bất biến, và việc cache dùng chung một
-  object mới thật sự an toàn.
-- **Xóa dữ liệu thì phải có phanh.** Migration tự kiểm tra trước khi xóa cột, và đã thử bỏ phần kiểm tra để chắc là test bắt được.
+**Còn mở:** `checkout` và `cancelOrder` chưa có transaction. Đây là rủi ro lớn nhất còn lại, và là thứ **thiếu**, không
+phải thừa.
 
-## Câu hỏi còn mở
+## 7. Tự kiểm tra
 
-- `checkout` và `cancelOrder` vẫn không có transaction. Đây là rủi ro lớn nhất còn lại.
-- 9 file test so sánh (khoảng 1.750 dòng) có ích khi học, nhưng trong một dự án thật thì nên nằm ngoài bộ test.
+**Câu 1.** `interface EmailSender` có một class `SmtpEmailSender`, và test dùng một bản giả. Có thừa không?
+
+<details>
+<summary>Đáp án</summary>
+
+Không. Tính cả bản giả là hai bản, và nhờ nó mà test không gửi email thật.
+
+</details>
+
+**Câu 2.** Đồng nghiệp muốn thêm `interface PdfExporter` vì "sau này có thể có nhiều loại PDF". Bạn trả lời sao?
+
+<details>
+<summary>Đáp án</summary>
+
+Chưa cần. Khi có loại thứ hai thật thì tách cũng nhanh, và lúc đó mới biết interface cần hình dạng nào.
+
+</details>
+
+**Câu 3.** Vì sao code chết không ai gọi mà vẫn có hại?
+
+<details>
+<summary>Đáp án</summary>
+
+Người đọc phải mất công xác minh là nó chết. Và nó gây hiểu nhầm, như bốn hàm `set...` làm tưởng `Product` sửa được.
+
+</details>

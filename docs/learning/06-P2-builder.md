@@ -1,49 +1,144 @@
-# Learning — P2. Builder
+# P2. Builder
 
-> **Plan:** [../plans/06-P2-builder.md](../plans/06-P2-builder.md) · **Spec:** [../spec.md](../spec.md)
+> **Plan:** [06-P2-builder](../plans/06-P2-builder.md) · **Nhóm:** Design pattern
 
-Viết phần "Tóm tắt" trước khi refactor, các phần còn lại sau khi refactor xong.
+**Nhớ một câu:** chỉ nêu những gì bạn quan tâm, phần còn lại đã có giá trị mặc định.
 
-## Mục tiêu học
+## 1. Vấn đề
 
-Dựng một object nhiều phần từng bước, với giá trị mặc định hợp lý.
+Đọc dòng này trong một test và thử đoán nó kiểm tra điều gì:
 
-## Tóm tắt bằng lời của mình (trước khi refactor)
+```java
+coupon("PERCENT", 10, 0, TODAY.minusDays(1), 0, 100);
+```
 
-- **Nó là gì:** một object phụ giúp dựng object chính từng bước. Mọi field có sẵn giá trị mặc định, người gọi chỉ nêu
-  những gì mình quan tâm. `build()` ở cuối gọi constructor thật, nên object dựng ra vẫn luôn hợp lệ.
-- **Nó làm loại thay đổi nào rẻ đi:**
-    - Thêm một field vào `Coupon` hoặc `Order`: thêm giá trị mặc định ở một builder, các test cũ không phải sửa.
-    - Đọc và viết test: nhìn là thấy test đang nói về điều gì, `aCoupon().expiringOn(yesterday)`.
-- **Bẫy khi dùng quá đà:**
-    - Làm builder cho object nhỏ. `new Money(5000)` đã đủ rõ, thêm builder chỉ dài hơn.
-    - Giá trị mặc định giấu mất điều quan trọng. Nếu kết quả của test phụ thuộc vào một giá trị, test phải nêu nó ra.
-    - Quên một field bắt buộc thì compiler không báo, khác với constructor. Trong test, giá trị mặc định che được chuyện
-      này; trong code chính thì đó là rủi ro thật.
+Test muốn nói "mã hết hạn hôm qua". Nhưng phải nêu đủ 6 giá trị, trong đó 5 cái không liên quan, và không biết số nào là
+gì.
 
-## Trước và sau
+`Order` còn khó hơn, 10 giá trị:
 
-| Chỉ số | Trước refactor | Sau refactor |
+```java
+new Order(0, customer, "PAID", CODE, new Money(300000), new Money(0), new Money(30000), new Money(330000), TODAY, List.of());
+```
+
+Bốn `Money` đứng cạnh nhau, đổi chỗ hai cái vẫn biên dịch được. Và thêm một field vào `Order` là phải sửa mọi test có
+dòng này.
+
+## 2. Khái niệm chính
+
+### Builder (bộ dựng)
+
+- **Là gì:** một object phụ dùng để dựng object chính từng bước. Mỗi bước đặt một giá trị, bước cuối `build()` tạo ra
+  object thật.
+- **Ví dụ:** gọi trà sữa: "ít đường, thêm trân châu". Cỡ ly, loại trà, lượng đá không nói thì quán lấy mặc định.
+- **Dễ nhầm với:** Factory. Factory chọn **class nào** để tạo. Builder đã biết class, nó lo việc **điền các giá trị**.
+
+### Giá trị mặc định
+
+- **Là gì:** giá trị có sẵn cho mọi thứ người gọi không nêu ra.
+- **Ví dụ:** mã mặc định giảm 10%, còn hạn, không cần đơn tối thiểu, 100 lượt.
+- **Luật khi viết test:** kết quả phụ thuộc vào giá trị nào thì phải nêu giá trị đó, kể cả khi nó trùng với mặc định.
+
+### Fluent interface (gọi nối tiếp)
+
+- **Là gì:** mỗi hàm trả về `this`, nên gọi nối nhau được thành một câu dễ đọc.
+- **Ví dụ:** `aCoupon().percent(20).maxDiscount(50000).build()`.
+
+## 3. Áp dụng trong dự án
+
+`CouponBuilder` nằm trong `src/test/.../builder/` (rút gọn):
+
+```java
+public class CouponBuilder {
+    private long value = 10;                                  // mặc định
+    private LocalDate expiresOn = LocalDate.of(2099, 12, 31);
+
+    public static CouponBuilder aCoupon() {
+        return new CouponBuilder();
+    }
+
+    public CouponBuilder expiringOn(LocalDate date) {
+        this.expiresOn = date;
+        return this;                                          // để gọi nối tiếp
+    }
+
+    public Coupon build() {
+        return new Coupon(code, type, value, maxDiscount, expiresOn, minOrder, maxUses);  // constructor thật
+    }
+}
+```
+
+Dòng khó hiểu ở mục 1 thành:
+
+```java
+aCoupon().expiringOn(TODAY.minusDays(1)).build()
+```
+
+Chỉ còn đúng một điều test muốn nói. `build()` gọi constructor thật, nên mã sai vẫn bị từ chối như bình thường. Thêm một
+field vào `Coupon` thì chỉ sửa builder.
+
+## 4. Các cách đã cân nhắc
+
+| Cách | Được gì | Mất gì |
 | --- | --- | --- |
-| Số giá trị phải nêu để dựng "mã hết hạn hôm qua" | 6 | 1 |
-| Số giá trị phải nêu để dựng "đơn của bob có dùng mã" | 10 (qua một hàm phụ) | 2 |
-| Chỗ phải sửa trong test khi thêm một field vào `Coupon` | 1 hàm phụ và mọi lời gọi nó | 1 builder |
+| Gọi thẳng constructor | Không thêm code | Nhiều giá trị không liên quan, dễ đổi chỗ |
+| Hàm phụ `coupon(type, value, ...)` | Ngắn hơn một chút | Vẫn phải nêu đủ, vẫn không biết số nào là gì |
+| **Builder trong test** | Đọc là hiểu, thêm field chỉ sửa một chỗ | 110 dòng code cho hai builder |
+
+**Chọn cách này vì:** hai object này có nhiều field và được dựng ở rất nhiều test.
+
+Code chính thì không dùng builder. Ở đó `Order` dài vì chứa bốn số tiền rời, nên cách chữa đúng là gom chúng thành một
+object `PriceBreakdown`. Việc này làm sau đó, trong [P7](15-P7-strategy.md).
+
+## 5. Khi nào dùng, khi nào không
+
+- **Nên dùng khi:** object có nhiều field, và mỗi nơi tạo chỉ quan tâm tới vài cái.
+- **Không nên dùng khi:** object nhỏ. `new Money(5000)` đã rõ, thêm builder chỉ dài hơn.
+- **Bẫy:**
+    - Quên một field bắt buộc thì compiler không nhắc, khác với constructor. Trong test có mặc định che; trong code
+      chính đó là rủi ro thật.
+    - Builder làm thay việc của class thật nên che mất bug. Nếu `OrderBuilder` tự chép danh sách hàng thì test "`Order`
+      có chép danh sách không" luôn xanh, kể cả khi `Order` quên chép.
+
+## 6. Kết quả
+
+| Chỉ số | Trước | Sau |
+| --- | --- | --- |
+| Số giá trị phải nêu cho "mã hết hạn hôm qua" | 6 | 1 |
+| Số giá trị phải nêu cho "đơn của bob có dùng mã" | 10 | 2 |
 | Dòng code builder | 0 | 110 |
-| Thời gian làm CR4 (giờ) | không đo | không đo |
 
-## Điều học được (sau khi refactor)
+Lợi ích là dễ đọc, không phải ngắn hơn. Nó chỉ đáng khi có nhiều test dùng.
 
-- **Lợi ích là đọc dễ hơn, không phải code ngắn hơn.** Hai builder dài 110 dòng để phục vụ 13 test. Nó chỉ đáng khi còn
-  nhiều test nữa sẽ dùng.
-- **Test chỉ nêu thứ ảnh hưởng tới kết quả.** `aCoupon().percent(10).expiringOn(TODAY)`: kỳ vọng giảm 30.000 phụ thuộc vào
-  10%, nên phải ghi 10% ra, dù đó cũng là giá trị mặc định.
-- **Builder có thể vô tình che bug.** Nếu `OrderBuilder` tự chép list, test "sửa list gốc thì đơn không đổi" sẽ luôn xanh,
-  kể cả khi `Order` quên `List.copyOf`. Vì vậy `withLines` cố ý không chép.
-- **Phải thử phá mới biết test có bắt được lỗi không.** Bỏ `List.copyOf` thì test `linesCannotBeModified` vẫn xanh, vì list
-  đưa vào là `List.of(...)`, vốn đã không sửa được. Đưa `ArrayList` vào thì test mới có tác dụng.
+**Còn mở:** không.
 
-## Câu hỏi còn mở
+## 7. Tự kiểm tra
 
-- Code chính vẫn gọi constructor `Order` 10 tham số ở 4 chỗ. Cho `Order` giữ một `PriceBreakdown` thay cho 4 `Money` rời thì
-  còn 7 tham số. Làm ở F3?
-- Số builder nên dừng ở đâu? Hiện chỉ làm cho object có nhiều field và được dựng ở nhiều test.
+**Câu 1.** Test kiểm tra "giảm 10% của 300.000 là 30.000". Mặc định của builder đã là 10%. Có cần viết `.percent(10)`
+không?
+
+<details>
+<summary>Đáp án</summary>
+
+Có. Kết quả 30.000 phụ thuộc vào 10%. Không nêu ra thì người đọc không hiểu số 30.000 ở đâu, và ai đổi mặc định thì test
+đỏ khó hiểu.
+
+</details>
+
+**Câu 2.** Vì sao `build()` nên gọi constructor thật thay vì gán thẳng vào các field?
+
+<details>
+<summary>Đáp án</summary>
+
+Để mọi kiểm tra trong constructor vẫn chạy. Không thì builder tạo được object sai mà code thật không bao giờ tạo được.
+
+</details>
+
+**Câu 3.** `Point(int x, int y)` có cần builder không?
+
+<details>
+<summary>Đáp án</summary>
+
+Không. Hai giá trị, tên đã rõ, gọi constructor là đủ.
+
+</details>

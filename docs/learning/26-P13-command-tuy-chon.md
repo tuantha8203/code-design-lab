@@ -1,67 +1,134 @@
-# Learning — P13. Command (tùy chọn)
+# P13. Command (tùy chọn)
 
-> **Plan:** [../plans/26-P13-command-tuy-chon.md](../plans/26-P13-command-tuy-chon.md) · **Spec:** [../spec.md](../spec.md)
+> **Plan:** [26-P13-command-tuy-chon](../plans/26-P13-command-tuy-chon.md) · **Nhóm:** Design pattern
 
-Viết phần "Tóm tắt" trước khi refactor, các phần còn lại sau khi refactor xong.
+**Nhớ một câu:** biến "việc vừa làm" thành một object, để cất đi và làm ngược lại được.
 
-## Mục tiêu học
+## 1. Vấn đề
 
-Đóng gói một thao tác thành object để lưu, xếp hàng, hoặc hoàn tác.
+Admin giảm giá 10% cho mọi sản phẩm, rồi nhận ra mình nhầm. Giá đã ghi đè trong database, và chương trình không nhớ vừa
+làm gì.
 
-## Tóm tắt bằng lời của mình (trước khi refactor)
+Thử tính ngược cũng không được:
 
-- **Vấn đề:** một lời gọi hàm chạy xong là mất dấu. Không biết "vừa làm gì" thì không hoàn tác được. Và khi mọi lệnh nằm trong một
-  chuỗi `if`, class chứa nó phải biết mọi service.
-- **Nó là gì:** biến một thao tác thành một object. Đã là object thì cất đi được, xếp hàng được, chạy lại được, và biết cách tự đảo ngược.
-- **Nó làm loại thay đổi nào rẻ đi:** thêm một loại thao tác có undo mà không sửa phần lịch sử; thêm một lệnh mà không sửa chuỗi `if`.
-- **Hoàn tác cần nhớ, không cần tính:** 99.999 giảm 10% còn 89.999, chia lại cho 0,9 không ra 99.999. Phải lưu giá cũ.
-- **Bẫy khi dùng quá đà:** dựng `interface Command` trong khi chỉ có một loại thao tác cần undo; mỗi lệnh một class cho những lệnh chỉ có
-  một dòng.
+```
+99.999 giảm 10%     → 89.999   (đã làm tròn)
+89.999 chia cho 0,9 → 99.998   (không phải 99.999)
+```
 
-**Vì sao thao tác mới phải xóa danh sách redo?** Vì redo ghi lại trạng thái "sau" của một bước đã tính từ lịch sử cũ. Ví dụ giá 150.000, đặt
-thành 120.000, undo, rồi đặt thành 100.000. Nếu còn redo được thì giá nhảy về 120.000, ghi đè lên việc vừa làm, và lần undo kế tiếp đưa về
-150.000 chứ không phải 100.000, là giá ngay trước đó. Undo không còn nghĩa là "về lại lúc nãy". Xóa redo giữ cho lịch sử luôn là một đường thẳng.
+Một chỗ khác cũng liên quan. `ShopController` có một chuỗi `if` cho mọi lệnh, nên phải cầm mọi service, tổng cộng 13
+tham số. Thêm một lệnh là sửa cả chuỗi `if` lẫn constructor.
 
-## So sánh ba cách lưu "vừa làm gì"
+## 2. Khái niệm chính
 
-Ở `UndoStylesTest`, cùng kịch bản undo, redo, rồi thêm yêu cầu "undo cả `product limit`".
+### Command (thao tác thành object)
 
-| | Record giá trước và sau | `interface Command` | Record giữ hai hàm |
-| --- | --- | --- | --- |
-| Số dòng khi chỉ có đổi giá | 21 | 39 | 24 |
-| Thêm undo cho `product limit` | Sửa `record` và cả 3 hàm của lịch sử | 1 class, 18 dòng | 1 hàm, 3 dòng |
-| Lịch sử biết về giá | Có | Không | Không |
-| Lưu được vào database | Được | Được, nếu class cho đọc field | Không |
+- **Là gì:** gói một thao tác thành một object. Đã là object thì cất đi, xếp hàng, chạy lại, hoặc đảo ngược được.
+- **Ví dụ:** tờ phiếu gọi món. Phiếu cất lại được, đưa cho bếp khác được, và biết món nào để hủy.
+- **Dễ nhầm với:** lời gọi hàm thường. Gọi hàm xong là mất dấu, không có gì để giữ lại.
 
-**Chọn record giữ hai hàm.** Vẫn là Command: thao tác thành object, cất đi được, tự biết cách đảo ngược. Chỉ bỏ phần khung class.
+### Undo và redo
 
-**Khi nào đổi ý:** lịch sử phải sống qua lần khởi động lại, hoặc phải cho admin xem đã đổi từ giá nào sang giá nào. Khi đó cần dữ liệu,
-không phải hàm.
+- **Undo (hoàn tác):** làm ngược bước gần nhất. **Redo (làm lại):** làm lại bước vừa hoàn tác.
+- **Cách giữ:** hai ngăn xếp. Undo thì chuyển bước từ ngăn này sang ngăn kia, redo thì chuyển ngược lại.
 
-## Trước và sau
+### Nhớ, đừng tính ngược
 
-Cột CR13 so với bản thô ở nhánh `naive-cr`; hai dòng về `ShopController` so với ngay trước plan này.
+- **Là gì:** để hoàn tác thì cất lại giá trị cũ, không tính nó ra từ giá trị mới.
+- **Vì sao:** phép tính có làm tròn thì không đi ngược được, như ví dụ ở mục 1.
 
-| Chỉ số | Trước refactor | Sau refactor |
+### Vì sao thao tác mới phải xóa redo
+
+- Giá 150.000, đặt thành 120.000, undo, rồi đặt thành 100.000. Nếu vẫn redo được thì giá nhảy về 120.000, ghi đè lên
+  việc vừa làm. Xóa redo giữ cho lịch sử luôn là một đường thẳng.
+
+## 3. Áp dụng trong dự án
+
+`service/UndoHistory.java` giữ mỗi thao tác là một `Step` gồm hai hàm, làm và làm ngược (rút gọn):
+
+```java
+public record Step(String description, Runnable execute, Runnable undo) { }
+
+public void run(Step step) {
+    step.execute().run();
+    undoStack.push(step);
+    redoStack.clear();                       // thao tác mới thì bỏ redo
+}
+```
+
+`PriceService` tạo ra `Step`, với giá cũ đã được nhớ sẵn:
+
+```java
+history.run(new UndoHistory.Step(description,
+        () -> productRepository.updatePrices(after),
+        () -> productRepository.updatePrices(before)));
+```
+
+Quay lại tình huống ở mục 1: `price undo` ghi lại đúng 99.999, vì nó nằm trong `before`. `UndoHistory` không biết gì về
+giá, nên sau này hoàn tác việc khác cũng dùng được.
+
+**Phần `ShopController`:** mỗi nhóm lệnh thành một object `CommandGroup`, tra theo từ đầu tiên trong một `Map`. Thêm
+nhóm lệnh là thêm một class và một dòng trong `Main`.
+
+## 4. Các cách đã cân nhắc
+
+| Cách | Được gì | Mất gì |
 | --- | --- | --- |
-| Số file phải sửa hoặc thêm khi làm CR13 | 5 | 14 (3 file của test) |
-| Bug sinh ra khi làm CR13 | 0 | 0 |
+| `record` giữ giá trước và giá sau | 21 dòng, lưu được vào database | Hoàn tác thêm việc khác thì phải sửa cả lịch sử |
+| `interface Command` có `execute()` và `undo()` | Lịch sử không biết gì về giá | 39 dòng, mỗi việc một class |
+| **`record` giữ hai hàm** | 24 dòng, thêm việc mới chỉ 3 dòng | Không lưu được vào database |
+
+**Chọn cách này vì:** lịch sử chỉ cần sống trong lúc chương trình chạy. Nó vẫn là Command, chỉ bỏ phần khung class.
+
+## 5. Khi nào dùng, khi nào không
+
+- **Nên dùng khi:** cần hoàn tác, xếp hàng chờ, chạy lại, hoặc ghi lại ai đã làm gì.
+- **Không nên dùng khi:** chỉ cần gọi một hàm. Bọc thành object thì chỉ dài thêm.
+- **Bẫy:**
+    - Nhớ thừa. Ở đây chỉ nhớ giá, không nhớ cả sản phẩm, nếu không thì undo giá lại kéo cả tồn kho về lúc cũ.
+    - Đổi lịch sử trước khi ghi xong. Ghi lỗi thì lịch sử nói một đằng, dữ liệu một nẻo.
+
+## 6. Kết quả
+
+| Chỉ số | Trước | Sau |
+| --- | --- | --- |
 | Tham số của `ShopController` | 13 | 1 |
-| Dòng đổi trong `ShopController` khi thêm nhóm lệnh `price` | +40 -1 (bản thô) | 0 |
-| Thời gian làm CR13 (giờ) | không đo | không đo |
+| Dòng đổi trong `ShopController` khi thêm nhóm lệnh `price` | +40 -1 | 0 |
+| Số file phải sửa hoặc thêm | 5 | 14 (3 file của test) |
 
-## Điều học được (sau khi refactor)
+Số file tăng nhiều vì hai hàm mới của `ProductRepository` phải có ở mọi lớp bọc. Đó là cái giá của
+[Decorator](18-P5-decorator.md).
 
-- **Pattern là ý tưởng, không phải hình dạng class.** Hai `Runnable` trong một `record` cũng là Command.
-- **Nhớ, đừng tính ngược.** Hàm undo giữ bản đồ giá cũ, nên làm tròn không làm mất gì.
-- **Chuỗi `if` dài là vì một class biết mọi thứ.** Tách theo nhóm lệnh thì mỗi nhóm chỉ cầm một tới bốn thứ nó cần. Bên trong nhóm vẫn là
-  `if`, và như vậy là đủ.
-- **Nhiều file hơn không có nghĩa là khó hơn.** Phần lớn số file tăng thêm là do hai hàm mới của `ProductRepository` phải có ở mọi lớp bọc.
-  Đó là cái giá của Decorator, đổi lại compiler nhắc từng chỗ.
-- **Việc gác lại phải được ghi ra.** Key `"shippingMethod"` của CR10 bị quên ở P12 vì không ghi ở đâu cả.
+**Còn mở:**
 
-## Câu hỏi còn mở
+- Sửa giá thẳng trong database rồi bấm undo thì giá đó bị ghi đè.
+- Lịch sử không giới hạn độ dài, và mất khi tắt chương trình.
 
-- Đổi giá bằng SQL tay rồi bấm undo thì giá đó bị ghi đè bằng giá cũ trong lịch sử.
-- Lịch sử không có giới hạn độ dài.
-- `UndoHistory` mới chỉ có `PriceService` dùng. Có thừa không thì xem ở plan Z1.
+## 7. Tự kiểm tra
+
+**Câu 1.** Hoàn tác thao tác "nhân đôi số lượng" bằng cách chia đôi có an toàn không?
+
+<details>
+<summary>Đáp án</summary>
+
+Với số nguyên thì trong ca này đúng, nhưng chỉ cần có giới hạn tối đa hay làm tròn là sai. Nhớ giá trị cũ thì luôn đúng.
+
+</details>
+
+**Câu 2.** Đang giữ hai hàm thì có lưu lịch sử vào database để mai mở lại được không?
+
+<details>
+<summary>Đáp án</summary>
+
+Không. Hàm không lưu được như dữ liệu. Phải đổi sang cách giữ giá trước và giá sau.
+
+</details>
+
+**Câu 3.** Undo hai lần, rồi làm một thao tác mới. Redo còn mấy bước?
+
+<details>
+<summary>Đáp án</summary>
+
+Không còn bước nào. Thao tác mới xóa hết danh sách redo.
+
+</details>

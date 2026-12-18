@@ -1,63 +1,135 @@
-# Learning — S1. Single Responsibility
+# S1. Single Responsibility
 
-> **Plan:** [../plans/03-S1-single-responsibility.md](../plans/03-S1-single-responsibility.md) · **Spec:** [../spec.md](../spec.md)
+> **Plan:** [03-S1-single-responsibility](../plans/03-S1-single-responsibility.md) · **Nhóm:** SOLID
 
-Viết phần "Tóm tắt" trước khi refactor, các phần còn lại sau khi refactor xong.
+**Nhớ một câu:** mỗi class chỉ có một nhóm người có lý do yêu cầu sửa nó.
 
-## Mục tiêu học
+## 1. Vấn đề
 
-Một module chỉ có một lý do để thay đổi, tức là chỉ chịu trách nhiệm trước một nhóm người. "Trách nhiệm" là một mảng kiến thức, không phải một bước xử lý.
+Khách xem giỏ với mã `GIAM10` thấy được giảm. Bấm thanh toán với đúng mã đó thì bị từ chối: `COUPON_ALREADY_USED`.
 
-## Tóm tắt bằng lời của mình (trước khi refactor)
+Luật áp mã được chép ở hai nơi, và hai bản đã lệch nhau:
 
-- **Nó là gì:** mỗi class chỉ có một nhóm người có lý do yêu cầu sửa nó. Và ngược lại, một luật nghiệp vụ chỉ nằm ở
-  một chỗ. "Trách nhiệm" là một mảng kiến thức (luật khuyến mãi, luật kho), không phải một bước xử lý.
-- **Nó làm loại thay đổi nào rẻ đi:** đổi luật của một nhóm người.
-    - Đổi luật mã giảm giá: sửa một file, không phải nhớ còn bản sao thứ hai. `cart show` và `checkout` không lệch nhau
-      được nữa, vì cùng gọi một chỗ.
-    - Sửa luật khuyến mãi không phải mở hàm đang thu tiền và trừ kho, nên khó làm hỏng phần không liên quan.
-- **Bẫy khi dùng quá đà:**
-    - Tách theo bước xử lý (`Validator`, `Calculator`, `Saver`): nhiều class hơn, nhưng đổi một luật vẫn phải mở cả ba.
-    - Tách quá sớm: phí ship hiện chỉ là một con số, chưa đáng có một class riêng.
+```java
+// CartService.showCart: 2 luật
+if (LocalDate.now().isAfter(coupon.getExpiresOn())) { ... }
+if (subtotal < coupon.getMinOrder()) { ... }
 
-### Ai yêu cầu sửa từng đoạn (trước khi tách)
+// OrderService.checkout: 4 luật
+if (LocalDate.now().isAfter(coupon.getExpiresOn())) { ... }
+if (subtotal < coupon.getMinOrder()) { ... }
+if (orderRepository.countByCustomerAndCoupon(customer, couponCode) > 0) { ... }
+if (orderRepository.countByCoupon(couponCode) >= coupon.getMaxUses()) { ... }
+```
 
-| Đoạn code | Nhóm người |
-| --- | --- |
-| `CartService.addToCart`, `removeFromCart` | Bán hàng (giỏ hàng) |
-| `CartService.showCart`: kiểm tra mã, tính tiền giảm | Khuyến mãi |
-| `checkout`: kiểm tra và trừ kho | Kho |
-| `checkout`: kiểm tra mã, tính tiền giảm | Khuyến mãi (bản sao thứ hai) |
-| `showCart`, `checkout`: phí ship | Giao hàng |
-| `checkout`: thanh toán | Kế toán |
-| `checkout`: gửi email | Chăm sóc khách hàng |
-| `shipOrder`, `completeOrder` | Giao hàng |
+Không ai viết sai cả. Người thêm hai luật sau chỉ sửa một nơi, và không có gì nhắc rằng còn nơi thứ hai.
 
-## Trước và sau
+`checkout` còn ôm việc của nhiều bên: khuyến mãi, kho, giao hàng, thanh toán, chăm sóc khách. Đổi một luật khuyến mãi
+phải mở đúng hàm đang thu tiền và trừ kho.
 
-| Chỉ số | Trước refactor | Sau refactor |
+## 2. Khái niệm chính
+
+### Single Responsibility Principle (nguyên tắc một trách nhiệm)
+
+- **Là gì:** một class chỉ nên có một lý do để thay đổi, tức là chỉ phục vụ yêu cầu của một nhóm người.
+- **Ví dụ:** class tính khuyến mãi chỉ bị sửa khi bên khuyến mãi yêu cầu. Bên kho đổi luật thì không phải mở nó.
+- **Dễ nhầm với:** "một class chỉ làm một việc" hoặc "class phải thật nhỏ". Số việc không quan trọng bằng **ai** yêu cầu
+  sửa.
+
+### Trách nhiệm
+
+- **Là gì:** một mảng kiến thức thuộc về một nhóm người, ví dụ "luật khuyến mãi".
+- **Cách tìm:** hỏi từng đoạn code "ai sẽ yêu cầu sửa chỗ này?". Hai đoạn có hai câu trả lời khác nhau là hai trách
+  nhiệm.
+- **Dễ nhầm với:** một bước xử lý. Kiểm tra mã và tính tiền giảm là hai bước, nhưng cùng do bên khuyến mãi yêu cầu, nên
+  ở chung một class.
+
+### Lặp kiến thức
+
+- **Là gì:** cùng một luật được viết ở nhiều nơi. Đây là mặt kia của nguyên tắc: một luật cũng chỉ nên có một chỗ ở.
+- **Dễ nhầm với:** code trông giống nhau tình cờ. Hai đoạn giống nhau nhưng do hai nhóm người yêu cầu sửa thì để riêng,
+  vì sau này chúng sẽ khác nhau.
+
+## 3. Áp dụng trong dự án
+
+Mọi thứ về giá và mã chuyển vào `service/PricingService.java`. Cả hai nơi cùng gọi nó (rút gọn):
+
+```java
+public class PricingService {
+    public PriceBreakdown price(String customer, List<OrderLine> lines, CouponCode couponCode) {
+        // tạm tính, đủ 4 luật áp mã, tiền giảm, phí ship
+    }
+}
+
+// CartService.showCart
+return pricingService.price(customer, lines, couponCode);
+
+// OrderService.checkout
+PriceBreakdown price = pricingService.price(customer, lines, couponCode);
+```
+
+Quay lại tình huống ở mục 1: giờ xem giỏ với mã `GIAM10` đã dùng thì báo `COUPON_ALREADY_USED` ngay từ đầu. Thêm luật
+thứ năm chỉ sửa một chỗ, và hai lệnh không thể lệch nhau nữa.
+
+Các file sau của bộ tài liệu này còn chia nhỏ `PricingService` thêm, nhưng ý "một chỗ cho luật khuyến mãi" giữ nguyên.
+
+## 4. Các cách đã cân nhắc
+
+| Cách | Được gì | Mất gì |
 | --- | --- | --- |
-| Số file phải sửa khi làm CR2 | 3 | 6 (4 code, 1 test, 1 golden) |
-| Số chỗ phải sửa khi làm CR2 | 5 | 12, trả một lần |
-| Thời gian làm CR2 (giờ) | không đo | không đo |
-| Bug sinh ra khi làm CR2 | 0 | 0 |
-| Số bản sao của luật áp mã và công thức tiền giảm | 2 | 1 |
-| Số chỗ phải sửa khi thêm luật mã thứ sáu | 2 | 1 |
+| Giữ hai bản, nhớ sửa cả hai | Không phải làm gì | Quên là lệch, và đã quên rồi |
+| Tách theo bước: `Validator`, `Calculator`, `Saver` | Class nào cũng nhỏ | Đổi một luật khuyến mãi phải mở cả ba |
+| **Tách theo người yêu cầu: `PricingService`** | Đổi luật khuyến mãi chỉ mở một class | Lần đầu phải sửa nhiều chỗ để chuyển code |
+
+**Chọn cách này vì:** thứ hay thay đổi là luật khuyến mãi, nên mọi phần của nó cần ở cùng một nơi.
+
+## 5. Khi nào dùng, khi nào không
+
+- **Nên dùng khi:** một class bị sửa vì nhiều lý do không liên quan, hoặc một luật nằm ở nhiều nơi.
+- **Không nên dùng khi:** phần định tách quá nhỏ và chưa thay đổi bao giờ. Phí ship lúc này chỉ là con số 30.000, chưa
+  đáng một class.
+- **Bẫy:** tách thành nhiều class nhỏ rồi tưởng là xong. Nếu một yêu cầu vẫn phải mở cả ba class thì tách chưa đúng chỗ.
+
+## 6. Kết quả
+
+| Chỉ số | Trước | Sau |
+| --- | --- | --- |
+| Số bản của luật áp mã | 2 | 1 |
+| Số chỗ phải sửa khi thêm một luật mã | 2 | 1 |
 | `cart show` và `checkout` cùng kết quả về mã | Không | Có |
+| Số chỗ phải sửa ở lần chuyển này | 5 | 12 |
 
-## Điều học được (sau khi refactor)
+Dòng cuối là cái giá: riêng lần này tốn hơn cách chép thêm hai luật vào bản thiếu. Cái rẻ đi là những lần đổi luật về
+sau.
 
-- **Code lặp nguy hiểm vì nó lệch nhau trong im lặng.** Không ai viết sai cả: hai luật về lượt dùng được thêm vào một bản,
-  và không có gì nhắc rằng còn bản thứ hai.
-- **Tách theo người yêu cầu sửa, không theo bước xử lý.** Kiểm tra mã và tính tiền giảm là hai bước, nhưng cùng một nhóm
-  người yêu cầu sửa, nên ở chung `PricingService`.
-- **Refactor không phải lúc nào cũng rẻ ngay.** Làm lại CR2 tốn 12 chỗ, nhiều hơn 5 chỗ của bản thô. Cái rẻ đi là những
-  lần đổi luật sau đó.
-- **Tách "đổi cấu trúc" khỏi "đổi hành vi".** Bước gom code giữ file golden y nguyên, nên bước sau golden đổi đúng 2 chỗ
-  là biết chắc do sửa bug.
+**Còn mở:** `checkout` vẫn điều phối kho, thanh toán và lưu đơn. Hiện xem đó là một việc, "điều phối một lần đặt hàng".
 
-## Câu hỏi còn mở
+## 7. Tự kiểm tra
 
-- Phí ship do bên giao hàng yêu cầu sửa, nhưng đang nằm trong `PricingService`. Khi nào thì đáng tách? (CR10, P7)
-- `PricingService` gọi thẳng database và `LocalDate.now()`, nên vẫn chưa viết được unit test. S5 và F3 xử lý tiếp.
-- `checkout` vẫn lo kho, thanh toán, lưu đơn và email. Nó chỉ điều phối, hay vẫn ôm quá nhiều việc?
+**Câu 1.** Class `Report` vừa tính doanh thu vừa định dạng ra PDF. Có vi phạm không?
+
+<details>
+<summary>Đáp án</summary>
+
+Thường là có. Kế toán yêu cầu đổi cách tính, còn người khác yêu cầu đổi cách trình bày. Hai nhóm người, hai lý do để
+sửa.
+
+</details>
+
+**Câu 2.** Hàm kiểm tra tuổi khách và hàm kiểm tra số năm bảo hành đều viết `value >= 18`. Có nên gộp không?
+
+<details>
+<summary>Đáp án</summary>
+
+Không. Chúng giống nhau tình cờ. Một luật đổi thành 21 thì luật kia không đổi theo.
+
+</details>
+
+**Câu 3.** Vì sao tách `Validator`, `Calculator`, `Saver` thường không giúp gì?
+
+<details>
+<summary>Đáp án</summary>
+
+Vì đó là tách theo bước xử lý. Một yêu cầu mới như "thêm loại mã" vẫn chạm cả ba bước, nên vẫn phải sửa cả ba class.
+
+</details>

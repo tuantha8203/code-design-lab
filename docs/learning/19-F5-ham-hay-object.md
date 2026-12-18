@@ -1,51 +1,145 @@
-# Learning — F5. Hàm hay object
+# F5. Hàm hay object
 
-> **Plan:** [../plans/19-F5-ham-hay-object.md](../plans/19-F5-ham-hay-object.md) · **Spec:** [../spec.md](../spec.md)
+> **Plan:** [19-F5-ham-hay-object](../plans/19-F5-ham-hay-object.md) · **Nhóm:** OOP và FP
 
-Viết phần "Tóm tắt" trước khi refactor, các phần còn lại sau khi refactor xong.
+**Nhớ một câu:** một việc, không trạng thái, không cần tên thì một hàm là đủ; còn lại thì dùng class.
 
-## Mục tiêu học
+## 1. Vấn đề
 
-Trong ngôn ngữ có lambda, nhiều pattern chỉ là một hàm. Higher-order function.
+Luật "giỏ không được rỗng" chỉ có một câu `if`, nhưng tốn cả một file:
 
-## Tóm tắt bằng lời của mình (trước khi refactor)
+```java
+public class CartNotEmptyRule implements CheckoutRule<CheckoutRequest> {
+    @Override
+    public void check(CheckoutRequest request) {
+        if (request.items().isEmpty()) {
+            throw new ShopException(ErrorCode.CART_EMPTY);
+        }
+    }
+}
+```
 
-- **Nó là gì:** hàm cũng là một giá trị, cất vào biến, truyền đi và trả về được.
-    - Higher-order function là hàm nhận hoặc trả về hàm khác.
-    - Nhiều pattern (Strategy, Decorator, Chain of Responsibility) có thể viết bằng một hàm thay vì một class.
-    - Trong Java, interface có đúng một hàm thì nhận luôn lambda, nên hai cách dùng chung được.
-- **Nó làm loại thay đổi nào rẻ đi:**
-    - Hàm: thêm một biến thể nhỏ, không trạng thái; dùng lại một cách làm (như thử lại) cho nhiều việc khác kiểu.
-    - Class: thêm cấu hình, trạng thái, hoặc thêm một hàm đi cùng các hàm cũ.
-- **Bẫy khi dùng quá đà:**
-    - Ép thứ có nhiều hàm thành nhiều `Map` lambda rời nhau: thêm loại mới mà quên một `Map` thì lỗi lúc chạy.
-    - Lambda dài quá vài dòng: nó là một class không có tên.
-    - Viết class cho mọi thứ: cả một file chỉ để bọc một dòng `if`.
+Ở chỗ khác thì ngược lại. Vòng lặp thử lại nằm trong một class gắn với cổng thanh toán. Sau này gửi SMS cũng cần thử
+lại, mà SMS trả về kiểu khác, nên sẽ phải chép vòng lặp.
 
-## Trước và sau
+Cả hai đều dẫn tới một câu hỏi: khi nào nên viết class, khi nào một hàm là đủ?
 
-Code thật không đổi. Số liệu dưới đây đo trong `FunctionOrObjectTest`.
+## 2. Khái niệm chính
+
+### Hàm là một giá trị
+
+- **Là gì:** hàm cất được vào biến, truyền vào hàm khác, hoặc trả về, giống như một con số.
+- **Ví dụ:** `Predicate<String> isEmpty = s -> s.isEmpty();`
+
+### Lambda
+
+- **Là gì:** cách viết ngắn của một hàm không tên: `x -> x + 1`.
+- **Trong Java:** interface có **đúng một hàm** thì nhận được lambda. Nên `CheckoutRule` nhận cả class lẫn lambda mà
+  không phải sửa gì.
+
+### Higher-order function (hàm bậc cao)
+
+- **Là gì:** hàm nhận một hàm khác, hoặc trả về một hàm.
+- **Ví dụ:** hàm thử lại ở mục 3 nhận vào "việc cần làm" và "thế nào là thất bại". Nó không biết mình đang thử lại việc
+  gì.
+
+### Closure (hàm nhớ dữ liệu xung quanh)
+
+- **Là gì:** lambda dùng được biến ở nơi nó sinh ra, kể cả khi được gọi sau đó.
+- **Hệ quả:** cần nhớ một bảng cấu hình thì chưa phải lý do để tạo class, vì hàm cũng nhớ được.
+
+### Pattern và hàm
+
+- Nhiều pattern sinh ra khi ngôn ngữ chưa truyền được hàm. Strategy, Decorator hay một mắt xích trong chuỗi kiểm tra đều
+  viết được bằng một hàm, nếu interface chỉ có một hàm.
+
+## 3. Áp dụng trong dự án
+
+Lúc làm bài này, code thật không đổi. Bài so sánh nằm trong `FunctionOrObjectTest`, trên ba chỗ có hình dạng khác nhau:
+
+| Chỗ | Đặc điểm | Nên dùng |
+| --- | --- | --- |
+| Cách giao hàng | 3 hàm phải đi cùng nhau | Class |
+| Thử lại | Một vòng lặp, dùng cho nhiều kiểu kết quả | Hàm |
+| Luật đặt hàng | Một hàm, nhưng hầu hết cần kho dữ liệu hoặc con số giới hạn | Class, cho cùng một kiểu |
+
+Sau đó hoàn tiền và SMS cùng cần thử lại, nên vòng lặp được tách thành hàm ở `infra/Retry.java`:
+
+```java
+static <R> R whileFailing(Predicate<R> failed, Supplier<R> call) {
+    R result = call.get();
+    for (int attempt = 2; attempt <= MAX_ATTEMPTS && failed.test(result); attempt++) {
+        result = call.get();
+    }
+    return result;
+}
+
+Retry.whileFailing(result -> result == PaymentResult.DOWN, () -> inner.charge(paymentRef, amount));   // thanh toán
+Retry.whileFailing(sent -> !sent, () -> inner.send(event));                                          // SMS
+```
+
+Quay lại tình huống ở mục 1: vòng lặp chỉ có một bản. Lớp bọc vẫn còn để giữ interface, hàm bên trong giữ vòng lặp. Dùng
+chung cả hai cũng được.
+
+## 4. Các cách đã cân nhắc
+
+| Cách | Được gì | Mất gì |
+| --- | --- | --- |
+| **OOP: class** | Có tên để tìm, nhiều hàm đi cùng nhau thì compiler canh | Luật một dòng vẫn tốn một file |
+| FP: hàm | Ngắn, dùng lại cho nhiều kiểu | Không có tên lúc in ra; tách thành nhiều `Map` thì quên một cái là lỗi lúc chạy |
+
+**Chọn class ở cả ba chỗ lúc đó vì:** cách giao có ba hàm đi cùng nhau, luật đặt hàng cần giữ cùng một kiểu, còn thử lại
+mới có một chỗ dùng. Khi có chỗ thứ hai thì tách hàm. Chi tiết ở
+[ADR 05](../adr/05-F5-giu-class-tach-ham-khi-co-cho-dung-thu-hai.md).
+
+## 5. Khi nào dùng, khi nào không
+
+Hỏi ba câu. Có một câu trả lời "có" thì dùng class, cả ba "không" thì dùng hàm:
+
+1. Có từ hai hàm phải đi cùng nhau không?
+2. Có trạng thái thay đổi giữa các lần gọi không? Ví dụ đếm số lần thử.
+3. Có cần tên để tìm, so sánh, hoặc hiện ra khi lỗi không?
+
+- **Bẫy:**
+    - Lambda dài hơn vài dòng. Đó là một class không có tên.
+    - Tách hàm dùng chung khi mới có một chỗ dùng. Lúc đó chỉ đang đoán chỗ thứ hai cần gì.
+
+## 6. Kết quả
 
 | Chỉ số | Class | Hàm |
 | --- | --- | --- |
-| Quên luật `FREESHIP` khi thêm cách giao | Không biên dịch được | Lỗi lúc chạy |
+| Quên luật miễn ship khi thêm cách giao | Không biên dịch được | Lỗi lúc chạy |
 | Số vòng lặp khi thử lại cho 2 kênh | 2 | 1 |
 | Số dòng của luật "giỏ không rỗng" | 14 | 5 |
 
-## Lựa chọn OOP hay FP
+**Còn mở:** không.
 
-- **Phương án đã chọn:** giữ class ở cả ba chỗ. Tách hàm `retry` khi có kênh thứ hai cần thử lại.
-- **Câu hỏi quyết định lựa chọn:** có nhiều hàm phải đi cùng nhau không, có trạng thái thay đổi không, có cần tên không? Cả ba
-  đều không thì một hàm là đủ.
-- **ADR:** [`docs/adr/05-F5-giu-class-tach-ham-khi-co-cho-dung-thu-hai.md`](../adr/05-F5-giu-class-tach-ham-khi-co-cho-dung-thu-hai.md)
+## 7. Tự kiểm tra
 
-## Điều học được (sau khi refactor)
+**Câu 1.** Cần một object đếm xem nó đã được gọi bao nhiêu lần. Class hay hàm?
 
-- **Cấu hình không phải lý do để tạo class.** Hàm cũng nhớ được bảng phí. Trạng thái thay đổi mới là lý do.
-- **Nhiều hàm phải đi cùng nhau thì interface canh giúp.** Tách thành nhiều `Map` thì phải tự nhớ.
-- **Không nhất thiết phải chọn một.** Lớp bọc giữ interface, hàm bên trong giữ vòng lặp.
-- **Chưa có chỗ dùng thứ hai thì chưa tách.** Tách sớm là đoán trước hình dạng của thứ chưa tồn tại.
+<details>
+<summary>Đáp án</summary>
 
-## Câu hỏi còn mở
+Class. Có trạng thái thay đổi giữa các lần gọi.
 
-- Khi làm SMS và hoàn tiền, hàm `retry` có đủ dùng cho cả hai không?
+</details>
+
+**Câu 2.** Sắp xếp danh sách đơn theo tổng tiền. Có nên viết `class OrderTotalComparator` không?
+
+<details>
+<summary>Đáp án</summary>
+
+Thường là không. Một hàm là đủ: `comparing(order -> order.price().total().amount())`. Nếu dùng ở nhiều nơi thì đặt nó
+vào một hằng số có tên.
+
+</details>
+
+**Câu 3.** `interface Shape { area(); perimeter(); }` có nhận lambda được không?
+
+<details>
+<summary>Đáp án</summary>
+
+Không. Nó có hai hàm, mà lambda chỉ thay được interface có đúng một hàm.
+
+</details>
