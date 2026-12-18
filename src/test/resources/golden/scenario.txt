@@ -1,0 +1,138 @@
+# Kịch bản golden master (NT1). Mỗi dòng một lệnh, chạy qua Main.handle.
+# <TODAY> và <YESTERDAY> được thay bằng ngày thật trước khi chạy, và thay ngược lại trong kết quả.
+# Không dùng "payment set random".
+
+# ===== Thiết lập =====
+payment set ok
+product add SKU-AO Ao-thun 150000 20
+product add SKU-QUAN Quan-jean 400000 10
+product add SKU-NON Non-luoi 99999 10
+product add SKU-TAT Tat-co-ngan 35000 50
+product add SKU-VI Vi-da 210000 5
+product add SKU-DONG Dong-ho 1450000 2
+product show SKU-NON
+product show SKU-KHONG-CO
+
+coupon add GIAM10 PERCENT 10 0 2099-12-31 0 100
+coupon add GIAM20MAX50 PERCENT 20 50000 2099-12-31 0 100
+coupon add BOT50K FIXED 50000 0 2099-12-31 0 100
+coupon add BOT300K FIXED 300000 0 2099-12-31 0 100
+coupon add HETHAN PERCENT 10 0 <YESTERDAY> 0 100
+coupon add HOMNAY FIXED 20000 0 <TODAY> 0 100
+coupon add TOITHIEU FIXED 30000 0 2099-12-31 300000 100
+coupon add MOTLUOT PERCENT 5 0 2099-12-31 0 1
+
+# ===== Đơn 1. PERCENT không trần, giá lẻ: 299997 * 10% = 29999,7 -> làm tròn xuống 29999 =====
+cart add an SKU-NON 3
+cart show an GIAM10
+checkout an GIAM10
+
+# ===== Đơn 2. PERCENT có trần, chạm trần: 400000 * 20% = 80000 -> giảm 50000 =====
+cart add binh SKU-QUAN 1
+cart show binh GIAM20MAX50
+checkout binh GIAM20MAX50
+
+# ===== Đơn 3. PERCENT có trần, không chạm trần: 70000 * 20% = 14000 =====
+cart add chi SKU-TAT 2
+cart show chi GIAM20MAX50
+checkout chi GIAM20MAX50
+
+# ===== Đơn 4. FIXED lớn hơn tạm tính: giảm 300000 nhưng tạm tính chỉ 210000 =====
+cart add dung SKU-VI 1
+cart show dung BOT300K
+checkout dung BOT300K
+
+# ===== Đơn 5. Đơn tối thiểu: thiếu thì lỗi, đúng bằng 300000 thì được =====
+cart add hoa-mai SKU-AO 1
+cart show hoa-mai TOITHIEU
+checkout hoa-mai TOITHIEU
+cart remove hoa-mai SKU-AO
+cart add hoa-mai SKU-AO 2
+cart show hoa-mai TOITHIEU
+checkout hoa-mai TOITHIEU
+
+# ===== Đơn 6. FIXED nhỏ hơn tạm tính, giỏ 2 sản phẩm =====
+cart add cong-ty-abc SKU-AO 1
+cart add cong-ty-abc SKU-TAT 1
+cart show cong-ty-abc BOT50K
+checkout cong-ty-abc BOT50K
+
+# ===== Đơn 7. Mã hết hạn hôm qua thì lỗi, hết hạn đúng hôm nay vẫn dùng được =====
+cart add giang SKU-TAT 1
+cart show giang HETHAN
+checkout giang HETHAN
+cart show giang HOMNAY
+checkout giang HOMNAY
+
+# ===== Đơn 8. Một khách dùng lại mã đã dùng thì lỗi, checkout không mã thì được =====
+cart add an SKU-TAT 1
+cart show an GIAM10
+checkout an GIAM10
+cart show an
+checkout an
+
+# ===== Đơn 9. Mã 1 lượt: khách đầu dùng được, khách sau hết lượt =====
+cart add binh SKU-TAT 2
+checkout binh MOTLUOT
+cart add chi SKU-NON 1
+cart show chi MOTLUOT
+checkout chi MOTLUOT
+checkout chi KHONGCO
+
+# ===== Thứ tự kiểm tra mã: NOT_FOUND -> EXPIRED -> MIN_ORDER_NOT_MET -> ALREADY_USED -> USAGE_LIMIT_REACHED =====
+# Mã vừa hết hạn vừa thiếu tối thiểu: mong đợi EXPIRED
+coupon add HETHANTOITHIEU PERCENT 10 0 <YESTERDAY> 1000000 100
+checkout chi HETHANTOITHIEU
+# binh đã dùng MOTLUOT, MOTLUOT cũng đã hết lượt: mong đợi ALREADY_USED
+cart add binh SKU-TAT 1
+checkout binh MOTLUOT
+
+# ===== Giỏ rỗng =====
+cart show khach-moi
+checkout khach-moi
+
+# ===== Đơn 10. Hết hàng: 2 khách cùng giữ chiếc đồng hồ cuối =====
+cart add hai SKU-DONG 2
+cart add lan SKU-DONG 1
+checkout hai
+checkout lan
+product show SKU-DONG
+cart add kim SKU-DONG 5
+cart add an SKU-KHONG-CO 1
+
+# ===== Đơn 11. Thanh toán thất bại thì không tạo đơn, không đổi tồn kho, giữ nguyên giỏ =====
+cart remove lan SKU-DONG
+cart add lan SKU-VI 1
+payment set fail
+checkout lan
+product show SKU-VI
+cart show lan
+payment set ok
+checkout lan
+
+# ===== Trạng thái đơn =====
+order show 1
+order ship 1
+order complete 1
+order show 1
+order ship 2
+order show 2
+order show 3
+# Đơn chưa giao thì không hoàn tất được (CR7).
+order complete 3
+order show 3
+order show 999
+order ship 999
+
+# ===== Lệnh không hợp lệ =====
+hello
+report weekly
+
+# ===== Báo cáo =====
+report revenue <TODAY>
+report revenue 2000-01-01
+# SKU-AO và SKU-NON cùng bán 3, SKU-VI và SKU-DONG cùng bán 2: xem cách phá thế hoà
+report top-products 3
+report top-products 99
+report discounts
+report export csv

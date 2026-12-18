@@ -1,102 +1,31 @@
 package io.github.tuantha8203.model;
 
 import java.time.LocalDate;
+import java.util.List;
 
-public class Order {
-    private long id; // Mã đơn hàng
-    private String customer;
-    private String status; // Trạng thái của đơn hàng
-    private String couponCode; // Đơn hàng có sài mã giảm giá thì đây chính là mã giảm giá
-    private long subtotal; // Số tiền của đơn hàng trước khi sử dụng mã giảm giá
-    private long discount; // Số tiền giảm giá nếu có sài mã giảm giá
-    private long shipping; // Số tiền ship
-    private long total; // total = subtotal - discount + shipping
-    private LocalDate createdOn;
+public record Order(
+        long id, // Mã đơn hàng, 0 nghĩa là chưa lưu
+        String customer,
+        OrderStatus status,
+        List<AppliedCoupon> coupons, // Các mã đã áp, rỗng nếu không dùng mã
+        String paymentGateway, // Cổng đã thu tiền, hoàn tiền phải qua đúng cổng này
+        ShippingMethod shippingMethod,
+        PriceBreakdown price, // Tiền đã chốt lúc đặt hàng
+        LocalDate createdOn,
+        List<OrderLine> lines) {
 
-    public Order() {
+    public Order {
+        // Giữ bản sao không sửa được, để bên ngoài sửa list gốc thì đơn không đổi
+        coupons = List.copyOf(coupons);
+        lines = List.copyOf(lines);
     }
 
-    public Order(long id, String customer, String status, String couponCode, long subtotal, long discount, long shipping, long total, LocalDate createdOn) {
-        this.id = id;
-        this.customer = customer;
-        this.status = status;
-        this.couponCode = couponCode;
-        this.subtotal = subtotal;
-        this.discount = discount;
-        this.shipping = shipping;
-        this.total = total;
-        this.createdOn = createdOn;
+    // Trả về đơn mới mang id do database sinh ra, đơn cũ giữ nguyên
+    public Order withId(long newId) {
+        return new Order(newId, customer, status, coupons, paymentGateway, shippingMethod, price, createdOn, lines);
     }
 
-    public long getId() {
-        return id;
-    }
-
-    public void setId(long id) {
-        this.id = id;
-    }
-
-    public String getCustomer() {
-        return customer;
-    }
-
-    public void setCustomer(String customer) {
-        this.customer = customer;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
-    public String getCouponCode() {
-        return couponCode;
-    }
-
-    public void setCouponCode(String couponCode) {
-        this.couponCode = couponCode;
-    }
-
-    public long getSubtotal() {
-        return subtotal;
-    }
-
-    public void setSubtotal(long subtotal) {
-        this.subtotal = subtotal;
-    }
-
-    public long getDiscount() {
-        return discount;
-    }
-
-    public void setDiscount(long discount) {
-        this.discount = discount;
-    }
-
-    public long getShipping() {
-        return shipping;
-    }
-
-    public void setShipping(long shipping) {
-        this.shipping = shipping;
-    }
-
-    public long getTotal() {
-        return total;
-    }
-
-    public void setTotal(long total) {
-        this.total = total;
-    }
-
-    public LocalDate getCreatedOn() {
-        return createdOn;
-    }
-
-    public void setCreatedOn(LocalDate createdOn) {
-        this.createdOn = createdOn;
+    public Order withStatus(OrderStatus newStatus) {
+        return new Order(id, customer, newStatus, coupons, paymentGateway, shippingMethod, price, createdOn, lines);
     }
 }

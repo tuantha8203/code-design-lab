@@ -10,14 +10,19 @@ Làm theo 5 bước trong [Cách đi một plan](../spec.md#cách-đi-một-plan
 ## Nội dung
 
 - **Ý tưởng:** mỗi điều kiện nghiệp vụ là một object, ghép được bằng `and`, `or`, `not`.
-- **Chỗ áp dụng:** `NotExpired`, `MinOrderValue`, `FirstUseByCustomer`, `HasRemainingUses`.
-- **Nỗi đau:** CR3. Điều kiện áp mã rải rác, không tái dùng được.
-- **Việc làm:** điều kiện của một mã là `notExpired.and(minOrder(200_000)).and(firstUse)`. Trả về đủ mọi lý do không thỏa. Tái dùng cho chức năng "mã nào áp được cho giỏ này".
-- **Không nên dùng khi:** chỉ có 1–2 điều kiện cố định.
-- **Xong khi:** thêm điều kiện mới chỉ là thêm một class.
+- **Chỗ áp dụng:** bốn luật trong `PriceCalculator.checkUsable`: hạn dùng, đơn tối thiểu, mỗi khách một lần, còn lượt.
+- **Nỗi đau:** CR3. Bản thô chép các luật này thành 4 bản. Plan S1 và F3 đã gom về một bản, nên phần còn lại chỉ là: hàm gặp lỗi thì `throw` ngay, nên chỉ cho biết lỗi đầu tiên và không dùng lẻ được từng luật.
+- **Việc làm:**
+  1. Trong một file test, viết `CouponRule` với `violations(context) → List<ErrorCode>` và `and`, cùng bốn luật hiện có. So với `checkUsable`: lỗi đầu tiên phải giống nhau trên mọi tổ hợp vi phạm.
+  2. Viết các chức năng cần dùng luật theo cách khác: liệt kê mọi lý do không thỏa, ghép một phần các luật, và "mã nào áp được cho giỏ này". Xem cái nào `checkUsable` không làm được.
+  3. Thử thêm một luật thứ năm theo cả hai cách, đếm số chỗ phải sửa.
+  4. Quyết định có đưa vào code thật không, ghi lý do vào learning.
+- **Không làm `or` và `not`:** chưa luật nào cần, và chúng không có câu trả lời rõ ràng cho "báo lỗi gì".
+- **Không thêm lệnh mới:** chưa CR nào yêu cầu các chức năng ở bước 2.
+- **Không nên dùng khi:** chỉ có vài điều kiện cố định, luôn chạy cùng nhau, và chỉ cần lỗi đầu tiên.
+- **Xong khi:** trong bản so sánh, thêm điều kiện mới chỉ là thêm một luật; có quyết định kèm lý do, và nêu rõ khi nào nên xem lại.
 
 ## Đánh dấu hoàn thành
 
-- [ ] Đạt dòng "Xong khi" ở trên
-- [ ] Làm lại CR3 trên code mới và điền cột "sau refactor" trong nhật ký đau
-- [ ] Hoàn thành file learning [`docs/learning/13-P8-specification.md`](../learning/13-P8-specification.md)
+- [x] Đạt dòng "Xong khi" ở trên
+- [x] Hoàn thành file learning [`docs/learning/13-P8-specification.md`](../learning/13-P8-specification.md)

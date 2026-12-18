@@ -310,12 +310,20 @@ Date:   Thu Dec 17 22:22:38 2026 +0700
 
 ## Sau refactor
 
-| Chỉ số                                      | Bản thô                                                                                            | Sau refactor |
-|---------------------------------------------|----------------------------------------------------------------------------------------------------|--------------|
-| Số file                                     | 5                                                                                                  |              |
-| Số dòng                                     | +576 -7 (code cũ +44 -7)                                                                           |              |
-| Số chỗ phải sửa                             | 11                                                                                                 |              |
-| Số nơi biết ý nghĩa các vị trí của `long[]` | 3                                                                                                  |              |
-| Ánh xạ lỗi nằm ở đâu, dựa vào gì            | 2 nơi: `ShopController` in `ERROR <mã>`; `ApiServer.statusFor` đoán theo tên chuỗi và theo `cause` |              |
-| Thêm giao diện thứ ba phải lặp những gì     | Đọc tham số, gom mã, đặt tên `long[]`, ánh xạ lỗi, định dạng output, khoá chung                    |              |
-| Bug / rủi ro                                | 0 bug; "keo" 2 bản; lỗi là chuỗi; khoá chung                                                       |              |
+Làm lại ở plan P6. Số liệu tính sau bước dọn đường (tách `ShopInput` khỏi `ShopController`).
+
+| Chỉ số                                      | Bản thô                                                                                            | Sau refactor                                                                                              |
+|---------------------------------------------|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------|
+| Số file                                     | 5                                                                                                  | 5: 1 code cũ (`Main`) + 2 class mới + 2 test                                                              |
+| Số dòng                                     | +576 -7 (code cũ +44 -7)                                                                           | +740 -1 (code cũ +50 -1); thêm nhiều nhất ở phần đọc JSON và test                                         |
+| Số chỗ phải sửa                             | 11                                                                                                 | 10 đoạn `git diff -U0`, tất cả trong `Main`                                                               |
+| Số nơi biết ý nghĩa các vị trí của `long[]` | 3                                                                                                  | 0, `PriceBreakdown` có tên field                                                                          |
+| Ánh xạ lỗi nằm ở đâu, dựa vào gì            | 2 nơi: `ShopController` in `ERROR <mã>`; `ApiServer.statusFor` đoán theo tên chuỗi và theo `cause` | Vẫn 2 nơi, vì mỗi giao diện báo lỗi một kiểu; cả hai dựa vào `ErrorCode`, quên mã mới thì không biên dịch |
+| Thêm giao diện thứ ba phải lặp những gì     | Đọc tham số, gom mã, đặt tên `long[]`, ánh xạ lỗi, định dạng output, khoá chung                    | Đọc tham số, ánh xạ lỗi, định dạng output, khóa chung                                                     |
+| Bug / rủi ro                                | 0 bug; "keo" 2 bản; lỗi là chuỗi; khoá chung                                                       | 0 bug; khóa chung vẫn làm mọi lệnh tuần tự                                                                |
+
+Khác với bản thô:
+
+- Body đọc xong mới lấy khóa, và mỗi request một luồng ảo. Ở bản thô, một client gửi body chậm làm đứng cả dòng lệnh.
+- JSON sai cú pháp hoặc sai kiểu thì `400`. Bản thô đọc bằng regex nên `{"coupons":[1]}` được coi là không có mã nào và vẫn đặt đơn.
+- Cổng 8080 bận thì dòng lệnh vẫn chạy, chỉ in ra là không mở được API.

@@ -10,14 +10,28 @@ Làm theo 5 bước trong [Cách đi một plan](../spec.md#cách-đi-một-plan
 ## Nội dung
 
 - **Ý tưởng:** lớp cha cố định khung các bước, lớp con điền những bước khác nhau.
-- **Chỗ áp dụng:** `ReportExporter` với khung `header → rows → footer`; `CsvExporter` và `JsonExporter` kế thừa.
-- **Nỗi đau:** CR9.
-- **Việc làm:** làm bằng Template Method trước, rồi viết lại bằng composition (inject một `Formatter`) để so sánh. Đây là ví dụ thật cho câu "ưu tiên composition hơn inheritance".
-- **Không nên dùng khi:** các định dạng không thật sự có chung khung.
-- **Xong khi:** thêm một định dạng mới chỉ thêm một class; có ghi chú so sánh với cách composition.
+- **Chỗ áp dụng:** xuất đơn hàng ra CSV và JSON. Hiện chỉ có `ReportService.exportCsv`.
+- **Nỗi đau:** CR9. Bản thô chép khung duyệt đơn của `exportCsv` sang `exportJson`. Phần lấy dữ liệu thì không còn bị lặp: `Order` đã
+  mang sẵn mã và dòng hàng, đã sắp thứ tự, và `Json.quote` có từ P6.
+- **Việc làm:**
+  1. Viết file so sánh trong test, ba cách cho cùng một kết quả: Template Method (kế thừa), composition (class giữ khung nhận một object
+     định dạng), và `interface` một hàm dùng `Collectors.joining`. Chọn một.
+  2. Dọn đường, không đổi hành vi: tách `ExportService` khỏi `ReportService`, vì báo cáo bỏ đơn đã hủy còn xuất dữ liệu thì giữ. CSV giữ
+     nguyên từng ký tự.
+  3. CR9: 7 test của bản thô chạy đỏ trước, rồi thêm `report export json`, cột `status` và escape CSV.
+- **Quyết định:**
+  - Sau khi so sánh: chọn `interface` một hàm (`OrderExporter`), không dùng Template Method. Lý do ở file learning.
+  - File golden đổi ở bước 3, và chỉ ở phần CSV, vì CR9 thêm cột `status` vào cuối.
+  - CSV escape cả ký tự xuống dòng. CR9 chỉ nói tới `,` và `"`, nhưng qua REST thì tên khách có thể chứa xuống dòng.
+  - `report export <định dạng lạ>` vẫn trả `ERROR UNKNOWN_COMMAND`.
+  - Không sửa số câu truy vấn của `findAll` (1 + 2N cho N đơn), vì không liên quan tới pattern này. Ghi vào phần để ngỏ.
+- **Bẫy cần kiểm tra khi so sánh:** khi chưa có đơn nào, CSV chỉ in header, không có xuống dòng ở cuối. Header của CSV là một dòng như
+  mọi dòng khác, còn `[` của JSON thì không, nên khung `header → rows → footer` có thể không phải là khung chung thật.
+- **Không nên dùng khi:** các định dạng không thật sự có chung khung, hoặc khung nhỏ tới mức một lời gọi thư viện đã đủ.
+- **Xong khi:** thêm một định dạng mới chỉ thêm một class và một dòng đăng ký trong `Main`; có ghi chú so sánh với cách composition.
 
 ## Đánh dấu hoàn thành
 
-- [ ] Đạt dòng "Xong khi" ở trên
-- [ ] Làm lại CR9 trên code mới và điền cột "sau refactor" trong nhật ký đau
-- [ ] Hoàn thành file learning [`docs/learning/24-P12-template-method.md`](../learning/24-P12-template-method.md)
+- [x] Đạt dòng "Xong khi" ở trên
+- [x] Làm lại CR9 trên code mới và điền cột "sau refactor" trong nhật ký đau
+- [x] Hoàn thành file learning [`docs/learning/24-P12-template-method.md`](../learning/24-P12-template-method.md)

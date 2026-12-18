@@ -10,14 +10,22 @@ Làm theo 5 bước trong [Cách đi một plan](../spec.md#cách-đi-một-plan
 ## Nội dung
 
 - **Ý tưởng:** một nhóm object được dùng giống hệt một object.
-- **Chỗ áp dụng:** `CombinedDiscount implements Discount`, chứa danh sách `Discount` và áp theo thứ tự.
-- **Nỗi đau:** CR3.
-- **Việc làm:** quy tắc "tối đa một mã giảm tiền và một mã ship" nằm ở chỗ tạo `CombinedDiscount`, không nằm trong phần tính giá.
-- **Không nên dùng khi:** không bao giờ có nhiều phần tử.
-- **Xong khi:** phần tính giá không phân biệt đơn có một mã hay nhiều mã.
+- **Chỗ áp dụng:** phần áp mã trong `PriceCalculator`, và mọi nơi đang giả định "mỗi đơn một mã": lệnh, `PricingService`, `Order`, bảng `orders`.
+- **Nỗi đau:** CR3. Bản thô phải sửa 16 chỗ, 5 luật áp mã thành 4 bản. Code hiện tại còn lờ đi trong im lặng khi nhập hai mã.
+- **Composite như bản đầu của plan không đủ:** `CombinedDiscount` áp mọi mã liền một mạch, còn CR3 đòi kiểm tra đơn tối thiểu của mã ship trên tiền hàng đã trừ mã giảm tiền, tức là kiểm tra phải xen giữa hai lần giảm.
+- **Việc làm:**
+  1. Bài tập: viết `CombinedDiscount implements Discount` trong một file test, gồm cả một test cho thấy chỗ nó vướng với CR3.
+  2. `PriceCalculator` nhận danh sách mã và lặp: kiểm tra luật, giảm, rồi tới mã kế. Không mã, một mã, hai mã đi chung một đường. Mọi lệnh cũ chạy y hệt, file golden không được đổi.
+  3. `CouponCombination` giữ luật "tối đa một mã giảm tiền và một mã ship", từ chối bằng `COUPON_COMBINATION_NOT_ALLOWED`, và tự xếp mã giảm tiền lên trước. Mỗi `Discount` cho biết nó thuộc nhóm nào.
+  4. Migration `V6`: bảng `order_coupons(order_id, coupon_code, discount)`, chép mã của các đơn cũ sang. Ba truy vấn đếm lượt và báo cáo chuyển sang đọc bảng này. `Order` giữ danh sách mã đã áp thay cho một `couponCode`.
+  5. `cart show` và `checkout` nhận tối đa hai mã. Thêm 10 test của CR3.
+- **Giữ lại:** cột `orders.coupon_code`, không đọc và không ghi nữa. Xóa cột là bước sau của expand / migrate / contract.
+- **Không làm:** transaction cho `checkout`, dù CR3 thêm một bước ghi.
+- **Không nên dùng khi:** không bao giờ có nhiều phần tử; hoặc giữa các phần tử cần làm thêm việc khác, như ở đây.
+- **Xong khi:** phần tính giá không phân biệt đơn có một mã hay nhiều mã; 5 luật áp mã vẫn chỉ có một bản.
 
 ## Đánh dấu hoàn thành
 
-- [ ] Đạt dòng "Xong khi" ở trên
-- [ ] Làm lại CR3 trên code mới và điền cột "sau refactor" trong nhật ký đau
-- [ ] Hoàn thành file learning [`docs/learning/12-P4-composite.md`](../learning/12-P4-composite.md)
+- [x] Đạt dòng "Xong khi" ở trên
+- [x] Làm lại CR3 trên code mới và điền cột "sau refactor" trong nhật ký đau
+- [x] Hoàn thành file learning [`docs/learning/12-P4-composite.md`](../learning/12-P4-composite.md)

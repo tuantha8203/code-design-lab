@@ -235,12 +235,16 @@ Date:   Thu Dec 17 14:37:14 2026 +0700
 
 ## Sau refactor
 
-| Chỉ số                               | Bản thô                                                                                   | Sau refactor |
-|--------------------------------------|-------------------------------------------------------------------------------------------|--------------|
-| Số file                              | 4                                                                                         |              |
-| Số dòng                              | +219 -14 (code cũ +130 -13)                                                               |              |
-| Số chỗ phải sửa                      | 8                                                                                         |              |
-| Số câu truy vấn khi xuất JSON N đơn  | 3                                                                                         |              |
-| Khung duyệt đơn nằm ở mấy hàm        | 2 (`exportCsv`, `exportJson`)                                                             |              |
-| Thêm định dạng XML tốn bao nhiêu chỗ | 3 (hàm `exportXml` chép khung duyệt, hàm escape XML, nhánh lệnh); khung duyệt thành 3 bản |              |
-| Bug / rủi ro                         | 0 bug; khung duyệt 2 bản; JSON viết tay                                                   |              |
+Làm lại ở plan P12. Số liệu tính sau bước dọn đường (tách `ExportService`, `CsvExporter` khỏi `ReportService`).
+
+| Chỉ số                               | Bản thô                                                                                   | Sau refactor                                                                             |
+|--------------------------------------|-------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| Số file                              | 4                                                                                         | 6: 2 code cũ (`Main`, `CsvExporter`) + 1 class mới + 2 test + file golden                |
+| Số dòng                              | +219 -14 (code cũ +130 -13)                                                               | +196 -18 (code cũ +12 -4)                                                                |
+| Số chỗ phải sửa                      | 8                                                                                         | 4 đoạn `git diff -U0` trong code cũ                                                      |
+| Số câu truy vấn khi xuất JSON N đơn  | 3                                                                                         | 1 + 2N: `findAll` đọc mã và dòng hàng cho từng đơn. Có từ trước CR9, và tệ hơn bản thô   |
+| Khung duyệt đơn nằm ở mấy hàm        | 2 (`exportCsv`, `exportJson`)                                                             | Không có khung riêng, mỗi định dạng một lời gọi `Collectors.joining`                     |
+| Thêm định dạng XML tốn bao nhiêu chỗ | 3 (hàm `exportXml` chép khung duyệt, hàm escape XML, nhánh lệnh); khung duyệt thành 3 bản | 2: một class `OrderExporter` (gồm cả escape) và một mục trong `Main`                     |
+| Bug / rủi ro                         | 0 bug; khung duyệt 2 bản; JSON viết tay                                                   | 0 bug; JSON vẫn viết tay; đọc toàn bộ đơn vào bộ nhớ                                     |
+
+CSV escape thêm ký tự xuống dòng, vì từ CR12 tên khách có thể chứa nó.

@@ -163,11 +163,22 @@ Commit `770bf87` (`cr1: freeship and buy2get1 coupons`). Lệnh: `git diff --sta
 
 ## Sau refactor
 
-| Chỉ số                                 | Bản thô                                                                              | Sau refactor |
-|----------------------------------------|--------------------------------------------------------------------------------------|--------------|
-| Số file                                | 3                                                                                    |              |
-| Số dòng                                | +87 -0 (code cũ +28)                                                                 |              |
-| Số chỗ phải sửa          | 6                                                                                    |              |
-| Có phải sửa method cũ không            | Có: chèn vào giữa `showCart` và `checkout`                                           |              |
-| Thêm loại mã thứ năm tốn bao nhiêu chỗ | 2 nhánh `if` (mỗi service một nhánh), thêm cả phần phí ship nếu mã tác động phí ship |              |
-| Bug / rủi ro                           | 1 (lệch `cart show` / `checkout` khi quên một nơi)                                   |              |
+Làm lại sau plan S2, trên nền đã có S1 (gom luật mã về một chỗ) và F3 (tính giá là hàm thuần).
+
+| Chỉ số                                 | Bản thô                                                                              | Sau refactor                                                          |
+|----------------------------------------|--------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| Số file                                | 3                                                                                    | 5: 2 class mới + `Coupon` + 2 test                                    |
+| Số dòng code                           | +28, đều chèn vào code cũ                                                            | +30: 28 trong class mới, 2 trong code cũ                              |
+| Số chỗ phải sửa trong code cũ          | 6                                                                                    | 1: `switch` trong `Coupon`                                            |
+| Có phải sửa method cũ không            | Có: chèn vào giữa `showCart` và `checkout`                                           | Chỉ thêm 2 dòng vào `switch`; phần tính giá không sửa                 |
+| Thêm loại mã thứ năm tốn bao nhiêu chỗ | 2 nhánh `if` (mỗi service một nhánh), thêm cả phần phí ship nếu mã tác động phí ship | 2 file: 1 class mới và 1 dòng trong `switch`                          |
+| Bug / rủi ro                           | 1 (lệch `cart show` / `checkout` khi quên một nơi)                                   | 0; quên dòng trong `switch` thì mã giảm 0 đồng mà không báo lỗi (P1 đã sửa) |
+
+**Sau P1** (`switch` chuyển từ `Coupon` sang `DiscountFactory`):
+
+| Chỉ số                          | Trước P1                         | Sau P1                                    |
+|---------------------------------|----------------------------------|-------------------------------------------|
+| Thêm loại mã thứ năm phải chạm  | Class mới và `Coupon`            | Class mới và `DiscountFactory`            |
+| Quên đăng ký hoặc gõ sai loại   | Nhận `OK`, mã giảm 0 đồng        | `ERROR INVALID_COUPON` khi tạo mã         |
+
+Số file tăng và số dòng gần như bằng nhau. Cái được là số chỗ phải sửa trong code đang chạy đúng.

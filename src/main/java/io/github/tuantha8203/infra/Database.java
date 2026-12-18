@@ -1,4 +1,4 @@
-package io.github.tuantha8203.repository;
+package io.github.tuantha8203.infra;
 
 import org.flywaydb.core.Flyway;
 

@@ -266,11 +266,23 @@ Commit `1d63e3e` (`cr3: allow one money coupon and one ship coupon per order`). 
 
 ## Sau refactor
 
-| Chỉ số                                    | Bản thô                                               | Sau refactor |
-|-------------------------------------------|-------------------------------------------------------|--------------|
-| Số file                                   | 6                                                     |              |
-| Số dòng                                   | +224 -56 (code cũ +145 -56)                           |              |
-| Số chỗ phải sửa             | 16                                                    |              |
-| Số bản sao của 5 luật áp mã               | 4                                                     |              |
-| Thêm luật áp mã thứ sáu tốn bao nhiêu chỗ | 4 (2 khối × 2 service)                                |              |
-| Bug / rủi ro                              | 0 bug; giữa chừng 6 tính năng cũ hỏng; luật 4 bản sao |              |
+Làm lại ở plan P4, trên nền đã có S1, F3, S2 và P1.
+
+| Chỉ số                                         | Bản thô                                               | Sau refactor                                                                 |
+|------------------------------------------------|-------------------------------------------------------|------------------------------------------------------------------------------|
+| Số file                                        | 6: 4 code + 1 migration + 1 test                      | 29: 14 code cũ + 4 class mới + 1 migration + 10 file test                    |
+| Số dòng                                        | +224 -56 (code cũ +145 -56)                           | +495 -85 (code cũ +121 -51)                                                  |
+| Số đoạn code bị đổi (`git diff -U0`, trừ test) | 40                                                    | 50, trong đó 45 ở file cũ                                                    |
+| Số bản sao của 5 luật áp mã                    | 4                                                     | 1 (`PriceCalculator.checkUsable`)                                            |
+| Thêm luật áp mã thứ sáu tốn bao nhiêu chỗ      | 4 (2 khối × 2 service)                                | 1                                                                            |
+| Thêm nhóm mã thứ ba                            | Viết lại cả khối, ở 2 service                         | 1 dòng trong `CouponGroup`; phần tính giá và luật tổ hợp không sửa           |
+| Test cũ hỏng giữa chừng                        | 6 test của tính năng cũ                               | 1 test, vì chính test đó xóa bảng mà báo cáo không còn đọc                   |
+| Bug / rủi ro                                   | 0 bug; luật 4 bản sao                                 | 0 bug; `checkout` vẫn không có transaction; cột `orders.coupon_code` thừa    |
+
+**Làm CR3 trên code mới không rẻ hơn.** Số file nhiều gấp gần 5 lần. Giả định "mỗi đơn một mã" vẫn nằm ở mọi tầng, và
+không plan nào trước đó xóa nó đi. Cái khác là kết quả: luật vẫn chỉ có một bản, nên lần đổi sau mới rẻ.
+
+Dòng "số chỗ phải sửa" của bản thô (16) được đếm tay theo khối lớn, nên ở đây so bằng số đoạn trong `git diff` cho công
+bằng.
+
+Test migration (`OrderCouponsMigrationTest`) kiểm tra các đơn cũ không mất lượt dùng mã. Bản thô không có test này.

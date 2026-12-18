@@ -1,151 +1,33 @@
 package io.github.tuantha8203.controller;
 
-import io.github.tuantha8203.model.Order;
-import io.github.tuantha8203.model.Product;
-import io.github.tuantha8203.service.*;
+import io.github.tuantha8203.model.ShopException;
 
-import java.time.LocalDate;
+import java.util.Map;
 
+// Cửa vào của dòng lệnh: chọn nhóm lệnh theo từ đầu tiên, và đổi lỗi thành chuỗi
 public class ShopController {
 
-    private final ProductService productService;
-    private final CartService cartService;
-    private final CouponService couponService;
-    private final OrderService orderService;
-    private final ReportService reportService;
-    private final PaymentService paymentService;
+    private static final System.Logger LOG = System.getLogger(ShopController.class.getName());
 
-    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService) {
-        this.productService = productService;
-        this.cartService = cartService;
-        this.couponService = couponService;
-        this.orderService = orderService;
-        this.reportService = reportService;
-        this.paymentService = paymentService;
+    private final Map<String, CommandGroup> groups;
+
+    // Khóa là từ đầu tiên của lệnh
+    public ShopController(Map<String, CommandGroup> groups) {
+        this.groups = Map.copyOf(groups);
     }
 
+    // Nơi duy nhất đổi lỗi thành chuỗi cho khách
     public String handle(String command) {
-        String[] parts = command.split(" ");
-        // === PAYMENT ===
-        if (parts[0].equals("payment") && parts[1].equals("set")) {
-            paymentService.setMode(parts[2]);
-            return "OK payment " + parts[2];
+        try {
+            String[] parts = command.split(" ");
+            CommandGroup group = groups.get(parts[0]);
+            return group == null ? CommandGroup.UNKNOWN_COMMAND : group.run(parts);
+        } catch (ShopException e) {
+            return "ERROR " + e.code();
+        } catch (RuntimeException e) {
+            // Lỗi hạ tầng (RepositoryException) hoặc bug. Khách không cần biết chi tiết, nhưng log phải có
+            LOG.log(System.Logger.Level.ERROR, "Lỗi ngoài dự kiến khi chạy lệnh: " + command, e);
+            return "ERROR INTERNAL_ERROR";
         }
-        // === PRODUCT ===
-        if (parts[0].equals("product") && parts[1].equals("add")) {
-            String sku = parts[2];
-            String name = parts[3];
-            long price = Long.parseLong(parts[4]);
-            int stock = Integer.parseInt(parts[5]);
-            productService.addProduct(sku, name, price, stock);
-            return "OK product " + sku;
-        }
-        if (parts[0].equals("product") && parts[1].equals("show")) {
-            Product product = productService.getProduct(parts[2]);
-            if (product == null) {
-                return "ERROR PRODUCT_NOT_FOUND";
-            }
-            return product.getSku() + " " + product.getName() + " " + product.getPrice() + " " + product.getStock();
-        }
-        // === CART ===
-        if (parts[0].equals("cart") && parts[1].equals("add")) {
-            String customer = parts[2];
-            String sku = parts[3];
-            int quantity = Integer.parseInt(parts[4]);
-            try {
-                cartService.addToCart(customer, sku, quantity);
-            } catch (RuntimeException e) {
-                return "ERROR " + e.getMessage();
-            }
-            return "OK cart " + customer + " " + sku + " " + quantity;
-        }
-        if (parts[0].equals("cart") && parts[1].equals("remove")) {
-            String customer = parts[2];
-            String sku = parts[3];
-            cartService.removeFromCart(customer, sku);
-            return "OK cart " + customer + " " + sku + " removed";
-        }
-        if (parts[0].equals("cart") && parts[1].equals("show")) {
-            String customer = parts[2];
-            String couponCode = null;
-            if (parts.length == 4) {
-                couponCode = parts[3];
-            }
-            long[] result;
-            try {
-                result = cartService.showCart(customer, couponCode);
-            } catch (RuntimeException e) {
-                return "ERROR " + e.getMessage();
-            }
-            return "subtotal=" + result[0] + "\n" + "discount=" + result[1] + "\n" + "shipping=" + result[2] + "\n" + "total=" + result[3];
-        }
-        // === COUPON ===
-        if (parts[0].equals("coupon") && parts[1].equals("add")) {
-            String code = parts[2];
-            String type = parts[3];
-            long value = Long.parseLong(parts[4]);
-            long maxDiscount = Long.parseLong(parts[5]);
-            LocalDate expiresOn = LocalDate.parse(parts[6]);
-            long minOrder = Long.parseLong(parts[7]);
-            int maxUses = Integer.parseInt(parts[8]);
-            couponService.addCoupon(code, type, value, maxDiscount, expiresOn, minOrder, maxUses);
-            return "OK coupon " + code;
-        }
-        // === CHECKOUT ===
-        if (parts[0].equals("checkout")) {
-            String customer = parts[1];
-            String couponCode = null;
-            if (parts.length == 3) {
-                couponCode = parts[2];
-            }
-            Order order;
-            try {
-                order = orderService.checkout(customer, couponCode);
-            } catch (RuntimeException e) {
-                return "ERROR " + e.getMessage();
-            }
-            return "OK order " + order.getId() + " total=" + order.getTotal();
-        }
-        // === ORDER ===
-        if (parts[0].equals("order") && parts[1].equals("show")) {
-            long id = Long.parseLong(parts[2]);
-            Order order = orderService.getOrder(id);
-            if (order == null) {
-                return "ERROR ORDER_NOT_FOUND";
-            }
-            return "order " + order.getId() + " " + order.getCustomer() + " " + order.getStatus() + " total=" + order.getTotal();
-        }
-        if (parts[0].equals("order") && parts[1].equals("ship")) {
-            long id = Long.parseLong(parts[2]);
-            try {
-                orderService.shipOrder(id);
-            } catch (RuntimeException e) {
-                return "ERROR " + e.getMessage();
-            }
-            return "OK order " + id + " SHIPPING";
-        }
-        if (parts[0].equals("order") && parts[1].equals("complete")) {
-            long id = Long.parseLong(parts[2]);
-            try {
-                orderService.completeOrder(id);
-            } catch (RuntimeException e) {
-                return "ERROR " + e.getMessage();
-            }
-            return "OK order " + id + " COMPLETED";
-        }
-        // === REPORT ===
-        if (parts[0].equals("report") && parts[1].equals("revenue")) {
-            return reportService.revenue(LocalDate.parse(parts[2]));
-        }
-        if (parts[0].equals("report") && parts[1].equals("top-products")) {
-            return reportService.topProducts(Integer.parseInt(parts[2]));
-        }
-        if (parts[0].equals("report") && parts[1].equals("discounts")) {
-            return reportService.discounts();
-        }
-        if (parts[0].equals("report") && parts[1].equals("export") && parts[2].equals("csv")) {
-            return reportService.exportCsv();
-        }
-        return "ERROR UNKNOWN_COMMAND";
     }
 }
