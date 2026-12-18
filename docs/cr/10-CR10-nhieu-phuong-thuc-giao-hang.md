@@ -296,12 +296,19 @@ Date:   Thu Dec 17 21:57:33 2026 +0700
 
 ## Sau refactor
 
-| Chỉ số                                                       | Bản thô                                                                                                                                             | Sau refactor |
-|--------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|--------------|
-| Số file                                                      | 11                                                                                                                                                  |              |
-| Số dòng                                                      | +225 -18 (code cũ +85 -16)                                                                                                                          |              |
-| Số chỗ phải sửa                                              | 21                                                                                                                                                  |              |
-| Số test cũ phải sửa                                          | 5 (4 test JSON + class giả CR4)                                                                                                                     |              |
-| Luật phí ship nằm ở mấy chỗ                                  | 1 (`ShippingFee`), nhưng 3 hàm cùng `if` theo tên phương thức                                                                                       |              |
-| Thêm phương thức `ECONOMY` (theo cân nặng) tốn bao nhiêu chỗ | Migration + `Product` + `ProductRepository` + lệnh `product add`; đổi chữ ký `ShippingFee.fee` và 2 chỗ gọi; thêm nhánh vào 3 hàm của `ShippingFee` |              |
-| Bug / rủi ro                                                 | 1 bug gõ tay (test bắt được); 8 unit test CR4 hỏng nếu quên class giả                                                                               |              |
+Làm lại ở plan P7. Nhánh này chưa có `report export json` (CR9), nên không có phần JSON. Số liệu tính sau bước dọn đường:
+`Order` giữ một `PriceBreakdown`, và phí 30.000đ đã nằm trong `StandardShipping`.
+
+| Chỉ số                                                       | Bản thô                                                       | Sau refactor                                                                 |
+|--------------------------------------------------------------|---------------------------------------------------------------|------------------------------------------------------------------------------|
+| Số file                                                      | 11                                                            | 18: 8 code cũ + 3 class mới + 1 migration + 6 test                           |
+| Dòng đổi trong code cũ                                       | +85 -16                                                       | +75 -16                                                                      |
+| Số đoạn code bị đổi (`git diff -U0`, trừ test)               | 31                                                            | 27                                                                           |
+| Số test cũ phải sửa                                          | 5 (4 test JSON + class giả CR4)                               | 0 test; 2 class giả và 1 builder phải theo, compiler nhắc                    |
+| Luật phí ship nằm ở mấy chỗ                                  | 1 (`ShippingFee`), nhưng 3 hàm cùng `if` theo tên phương thức | Mỗi cách giao một class; không còn `if` theo tên                             |
+| Thêm phương thức không cần dữ liệu mới                       | Sửa 3 hàm của `ShippingFee`                                   | 1 class mới + 1 phần tử trong `ShippingMethods`                              |
+| Thêm phương thức `ECONOMY` (theo cân nặng) tốn bao nhiêu chỗ | Migration, `Product`, repository, lệnh; đổi chữ ký `fee` và 2 chỗ gọi; 3 nhánh `if` | Như trên, nhưng vẫn cần migration, `Product`, repository, lệnh, và thêm cân nặng vào `OrderLine` |
+| Bug / rủi ro                                                 | 1 bug gõ tay; 8 unit test CR4 hỏng nếu quên class giả         | 0 bug                                                                        |
+
+`deleteByCustomer` đổi tên thành `clear`, vì giờ nó xóa cả sản phẩm lẫn cách giao đã chọn. Bản thô giữ tên cũ nên có tác dụng
+phụ ẩn.
