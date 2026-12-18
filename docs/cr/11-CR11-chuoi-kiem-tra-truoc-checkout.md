@@ -305,12 +305,20 @@ Thanh `+++---` ở trên bị thu nhỏ theo độ rộng terminal. Số chính 
 
 ## Sau refactor
 
-| Chỉ số                              | Bản thô                                                                             | Sau refactor |
-|-------------------------------------|-------------------------------------------------------------------------------------|--------------|
-| Số file                             | 10                                                                                  |              |
-| Số dòng                             | +323 -62 (code cũ +157 -1)                                                          |              |
-| Số chỗ phải sửa                     | 24                                                                                  |              |
-| Số dòng của `checkout`              | 142 → 151                                                                           |              |
-| Thứ tự các luật nằm ở đâu           | Cứng trong thân `checkout`, 3 vị trí gọi xen với kiểm tra cũ                        |              |
-| Thêm luật thứ năm tốn bao nhiêu chỗ | Truy vấn mới + hàm private + chèn lời gọi vào `checkout` + lệnh điều khiển (nếu có) |              |
-| Bug / rủi ro                        | 0 bug; thứ tự luật cứng; cờ bảo trì nằm sai chỗ                                     |              |
+Làm lại ở plan P9. Nhánh này chưa có CR6, CR7, CR8, CR10, nên bỏ 3 test (điểm thưởng, hủy đơn, cache), viết lại 2 test, thêm 3
+test mới (2 cho thứ tự luật, 1 cho giới hạn số âm). Số liệu dưới đây tính sau khi đã chuyển hai kiểm tra có sẵn thành luật.
+
+| Chỉ số                              | Bản thô                                                      | Sau refactor                                                          |
+|-------------------------------------|--------------------------------------------------------------|-----------------------------------------------------------------------|
+| Số file                             | 10: 8 code cũ + 1 migration + 1 test                         | 21: 8 code cũ + 9 file code mới + 1 migration + 3 test                |
+| Số dòng                             | +323 -62 (code cũ +157 -1)                                   | +475 -11 (code cũ +90 -9)                                             |
+| Dòng phải sửa trong `OrderService`  | +49                                                          | 0                                                                     |
+| Số dòng của `checkout`              | 142 → 151                                                    | 43 → 40, do bước chuyển hai kiểm tra cũ; CR11 không thêm dòng nào      |
+| Thứ tự các luật nằm ở đâu           | Cứng trong thân `checkout`, 3 vị trí gọi xen với kiểm tra cũ | Danh sách trong `Main`, trừ luật mã giảm giá nằm giữa hai chuỗi       |
+| Thêm luật thứ năm tốn bao nhiêu chỗ | Truy vấn mới + hàm private + chèn lời gọi vào `checkout`     | 1 class luật + 1 dòng trong `Main`, cộng truy vấn và lệnh nếu cần     |
+| Bug / rủi ro                        | 0 bug; thứ tự luật cứng; cờ bảo trì nằm sai chỗ              | 0 bug; hai luật cùng đọc sản phẩm nên thừa truy vấn                   |
+
+Số file tăng gấp đôi. Phần lớn là việc không pattern nào bỏ được: bảng mới, truy vấn mới, lệnh mới. Cái khác là `checkout`
+không phải biết về bốn luật.
+
+Bảng `customers` ở đây chỉ có tên và cờ khóa, do migration `V7` tạo. Nó trùng số với `V7` của `naive-cr` nhưng khác nội dung.
