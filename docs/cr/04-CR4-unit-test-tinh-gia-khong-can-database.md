@@ -232,4 +232,12 @@ Làm lại trên nhánh `refactor`, sau khi S5 đã tách interface và đưa `C
 
 Chạy khi đã tắt Docker: `PricingServiceTest` 10 test, `OrderServiceCheckoutTest` 4 test, mỗi class khoảng 0,01 giây.
 
-Class giả dài hơn bản thô, vì `OrderRepository` có 10 method mà phần tính giá chỉ cần 2. Đó là việc của S4.
+Class giả dài hơn bản thô, một phần vì `OrderRepository` có 10 method mà phần tính giá chỉ cần 2.
+
+**Sau S4** (tách `OrderRepository` thành `OrderRepository`, `CouponUsage`, `ReportQueries`):
+
+| Chỉ số                                               | Sau S5 | Sau S4 |
+|------------------------------------------------------|--------|--------|
+| Dòng class giả                                       | 197    | 180    |
+| Method giả chỉ để ném `UnsupportedOperationException` | 3      | 0      |
+| Method về đơn hàng mà phần tính giá phải biết        | 10     | 2      |
