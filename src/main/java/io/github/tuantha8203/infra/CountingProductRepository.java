@@ -1,9 +1,12 @@
 package io.github.tuantha8203.infra;
 
+import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.repository.ProductRepository;
 import io.github.tuantha8203.service.ProductQueryStats;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 // Bọc một ProductRepository, đếm số lần đọc
@@ -41,5 +44,16 @@ public class CountingProductRepository implements ProductRepository {
     @Override
     public void updateMaxPerOrder(String sku, int maxPerOrder) {
         inner.updateMaxPerOrder(sku, maxPerOrder);
+    }
+
+    @Override
+    public void updatePrices(Map<String, Money> prices) {
+        inner.updatePrices(prices);
+    }
+
+    @Override
+    public List<String> findAllSkus() {
+        stats.increment();
+        return inner.findAllSkus();
     }
 }

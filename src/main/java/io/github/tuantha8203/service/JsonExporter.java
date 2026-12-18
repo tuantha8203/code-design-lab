@@ -24,6 +24,7 @@ public class JsonExporter implements OrderExporter {
                 + ",\"subtotal\":" + order.price().subtotal().amount()
                 + ",\"discount\":" + order.price().discount().amount()
                 + ",\"shipping\":" + order.price().shipping().amount()
+                + ",\"shippingMethod\":" + Json.quote(order.shippingMethod().name())
                 + ",\"total\":" + order.price().total().amount()
                 + ",\"paymentGateway\":" + Json.quote(order.paymentGateway())
                 + ",\"coupons\":" + array(order.coupons(), coupon -> Json.quote(coupon.code().value()))

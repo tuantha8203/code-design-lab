@@ -1,9 +1,11 @@
 package io.github.tuantha8203.fake;
 
+import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.repository.ProductRepository;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -36,5 +38,18 @@ public class InMemoryProductRepository implements ProductRepository {
     public void updateMaxPerOrder(String sku, int maxPerOrder) {
         Product old = products.get(sku);
         products.put(sku, new Product(sku, old.getName(), old.getPrice(), old.getStock(), maxPerOrder));
+    }
+
+    @Override
+    public void updatePrices(Map<String, Money> prices) {
+        prices.forEach((sku, price) -> {
+            Product old = products.get(sku);
+            products.put(sku, new Product(sku, old.getName(), price, old.getStock(), old.getMaxPerOrder()));
+        });
+    }
+
+    @Override
+    public List<String> findAllSkus() {
+        return products.keySet().stream().sorted().toList();
     }
 }

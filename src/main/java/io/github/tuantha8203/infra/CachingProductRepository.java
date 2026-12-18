@@ -1,9 +1,11 @@
 package io.github.tuantha8203.infra;
 
+import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.repository.ProductRepository;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -54,5 +56,16 @@ public class CachingProductRepository implements ProductRepository {
     public void updateMaxPerOrder(String sku, int maxPerOrder) {
         cache.remove(sku);
         inner.updateMaxPerOrder(sku, maxPerOrder);
+    }
+
+    @Override
+    public void updatePrices(Map<String, Money> prices) {
+        cache.keySet().removeAll(prices.keySet());
+        inner.updatePrices(prices);
+    }
+
+    @Override
+    public List<String> findAllSkus() {
+        return inner.findAllSkus();
     }
 }

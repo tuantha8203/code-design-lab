@@ -8,11 +8,11 @@ import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /*
  * Test đầu-cuối cho giai đoạn 1. Test chỉ gọi ShopApp.handle(lệnh) và so chuỗi trả về,
@@ -34,6 +34,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * order cancel <id>                                                  OK order <id> CANCELLED
  * shop maintenance on / off                                          OK maintenance on / off
  * customer block <khách> / customer unblock <khách>                  OK customer <khách> blocked / unblocked
+ * price set <sku> <giá>                                              OK price <sku> <giá>   (giá phải > 0, không thì INVALID_PRICE)
+ * price discount <%> <sku...|all>                                    OK price discount <%>% <n> products   (% từ 1 tới 90, không thì INVALID_PERCENT)
+ * price undo | price redo                                            OK undo|redo <set <sku> <giá>|discount <%>% <n> products>, hoặc NOTHING_TO_UNDO|REDO
  * report revenue <yyyy-MM-dd>                                        revenue <ngày> orders=<số đơn> total=<tổng>
  * report top-products <n>                                            mỗi dòng: <sku> qty=<số lượng>
  * report discounts                                                   mỗi dòng: <mã> uses=<lượt> discount=<tổng giảm>
@@ -879,15 +882,10 @@ class MainE2ETest {
         }
 
         @Test
-        void orderRemembersMethod() throws Exception {
+        void orderRemembersMethod() {
             run("cart shipping alice EXPRESS");
             run("checkout alice");
-            // Chưa lệnh nào in cách giao của đơn, nên đọc thẳng từ database
-            try (Connection connection = DriverManager.getConnection(TEST_DB_URL); Statement statement = connection.createStatement();
-                 ResultSet row = statement.executeQuery("SELECT shipping_method FROM orders WHERE id = 1")) {
-                row.next();
-                assertEquals("EXPRESS", row.getString(1));
-            }
+            assertTrue(run("report export json").contains("\"shippingMethod\":\"EXPRESS\""));
         }
     }
 
@@ -1332,7 +1330,7 @@ class MainE2ETest {
         // customer truyền vào phải là dạng ĐÃ escape theo JSON
         private String oneShirtJson(int id, String customer, String status) {
             return "{\"id\":" + id + ",\"date\":\"" + TODAY + "\",\"customer\":\"" + customer + "\",\"status\":\"" + status + "\","
-                    + "\"subtotal\":150000,\"discount\":0,\"shipping\":30000,\"total\":180000,"
+                    + "\"subtotal\":150000,\"discount\":0,\"shipping\":30000,\"shippingMethod\":\"STANDARD\",\"total\":180000,"
                     + "\"paymentGateway\":\"fakepay\",\"coupons\":[],"
                     + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":1,\"unitPrice\":150000}]}";
         }
@@ -1359,7 +1357,7 @@ class MainE2ETest {
             assertEquals("OK order 1 total=650000", run("checkout alice SHIP SALE10"));
 
             String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\","
-                    + "\"subtotal\":700000,\"discount\":50000,\"shipping\":0,\"total\":650000,"
+                    + "\"subtotal\":700000,\"discount\":50000,\"shipping\":0,\"shippingMethod\":\"STANDARD\",\"total\":650000,"
                     + "\"paymentGateway\":\"fakepay\",\"coupons\":[\"SALE10\",\"SHIP\"],"
                     + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":150000},"
                     + "{\"sku\":\"SKU2\",\"quantity\":1,\"unitPrice\":400000}]}]";
@@ -1414,6 +1412,167 @@ class MainE2ETest {
         @Test
         void exportUnknownFormat() {
             assertEquals("ERROR UNKNOWN_COMMAND", run("report export xml"));
+        }
+    }
+
+    @Nested
+    @DisplayName("CR13: đổi giá hàng loạt và hoàn tác")
+    class Cr13PriceChanges {
+
+        // ===== ĐỔI GIÁ =====
+
+        @Test
+        void setPrice() {
+            assertEquals("OK price SKU1 120000", run("price set SKU1 120000"));
+            assertEquals("SKU1 Ao-thun 120000 10", run("product show SKU1"));
+        }
+
+        @Test
+        void setPriceUnknownProduct() {
+            assertEquals("ERROR PRODUCT_NOT_FOUND", run("price set NOPE 120000"));
+        }
+
+        @Test
+        void setPriceInvalid() {
+            assertEquals("ERROR INVALID_PRICE", run("price set SKU1 0"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+        }
+
+        @Test
+        void discountSeveral() {
+            assertEquals("OK price discount 10% 2 products", run("price discount 10 SKU1 SKU2"));
+            assertEquals("SKU1 Ao-thun 135000 10", run("product show SKU1"));
+            assertEquals("SKU2 Quan-jean 360000 5", run("product show SKU2"));
+        }
+
+        @Test
+        void discountAll() {
+            run("product add SKU3 Mu 50000 3");
+            assertEquals("OK price discount 20% 3 products", run("price discount 20 all"));
+            assertEquals("SKU1 Ao-thun 120000 10", run("product show SKU1"));
+            assertEquals("SKU2 Quan-jean 320000 5", run("product show SKU2"));
+            assertEquals("SKU3 Mu 40000 3", run("product show SKU3"));
+        }
+
+        @Test
+        void discountIsAllOrNothing() {
+            assertEquals("ERROR PRODUCT_NOT_FOUND", run("price discount 10 SKU1 NOPE"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            // lô thất bại không vào lịch sử
+            assertEquals("ERROR NOTHING_TO_UNDO", run("price undo"));
+        }
+
+        @Test
+        void discountInvalidPercent() {
+            assertEquals("ERROR INVALID_PERCENT", run("price discount 0 SKU1"));
+            assertEquals("ERROR INVALID_PERCENT", run("price discount 95 SKU1"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+        }
+
+        // ===== HOÀN TÁC, LÀM LẠI =====
+
+        @Test
+        void undoRestoresExactPrice() {
+            run("product add ODD Le 99999 5");
+            run("price discount 10 ODD");
+            assertEquals("ODD Le 89999 5", run("product show ODD"));       // 89999,1 làm tròn xuống
+            assertEquals("OK undo discount 10% 1 products", run("price undo"));
+            assertEquals("ODD Le 99999 5", run("product show ODD"));       // không phải 89999 / 0,9
+        }
+
+        @Test
+        void undoSeveralSteps() {
+            run("price set SKU1 120000");
+            run("price discount 10 all");
+            assertEquals("SKU1 Ao-thun 108000 10", run("product show SKU1"));
+
+            assertEquals("OK undo discount 10% 2 products", run("price undo"));
+            assertEquals("SKU1 Ao-thun 120000 10", run("product show SKU1"));
+            assertEquals("SKU2 Quan-jean 400000 5", run("product show SKU2"));
+
+            assertEquals("OK undo set SKU1 120000", run("price undo"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+
+            assertEquals("ERROR NOTHING_TO_UNDO", run("price undo"));
+        }
+
+        @Test
+        void undoWholeBatch() {
+            run("price discount 10 SKU1 SKU2");
+            run("price undo");
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("SKU2 Quan-jean 400000 5", run("product show SKU2"));
+        }
+
+        @Test
+        void redoAfterUndo() {
+            run("price set SKU1 120000");
+            run("price undo");
+            assertEquals("OK redo set SKU1 120000", run("price redo"));
+            assertEquals("SKU1 Ao-thun 120000 10", run("product show SKU1"));
+            assertEquals("ERROR NOTHING_TO_REDO", run("price redo"));
+        }
+
+        @Test
+        void newChangeClearsRedo() {
+            run("price set SKU1 120000");
+            run("price undo");
+            run("price discount 50 SKU2");
+            assertEquals("ERROR NOTHING_TO_REDO", run("price redo"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("SKU2 Quan-jean 200000 5", run("product show SKU2"));
+        }
+
+        // ===== ẢNH HƯỞNG TỚI PHẦN KHÁC =====
+
+        @Test
+        void undoDoesNotTouchOrders() {
+            run("price discount 10 SKU1");         // 135000
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=300000", run("checkout alice"));   // 270000 + 30000
+            run("price undo");
+
+            // giá về cũ, nhưng kho vẫn là kho sau khi bán
+            assertEquals("SKU1 Ao-thun 150000 8", run("product show SKU1"));
+            // đơn giữ giá lúc đặt
+            assertEquals("order 1 alice PAID total=300000", run("order show 1"));
+            String expected = "[{\"id\":1,\"date\":\"" + TODAY + "\",\"customer\":\"alice\",\"status\":\"PAID\"," + "\"subtotal\":270000,\"discount\":0,\"shipping\":30000,\"shippingMethod\":\"STANDARD\",\"total\":300000," + "\"paymentGateway\":\"fakepay\",\"coupons\":[]," + "\"lines\":[{\"sku\":\"SKU1\",\"quantity\":2,\"unitPrice\":135000}]}]";
+            assertEquals(expected, run("report export json"));
+        }
+
+        @Test
+        void cartUsesCurrentPrice() {
+            run("cart add alice SKU1 2");
+            run("price discount 10 SKU1");
+            assertEquals(breakdown(270000, 0, 30000, 300000), run("cart show alice"));
+        }
+
+        @Test
+        void cacheSeesNewPrice() {
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));   // SKU1 vào cache
+            run("price set SKU1 120000");
+            assertEquals("SKU1 Ao-thun 120000 10", run("product show SKU1"));
+            run("price undo");
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            run("price redo");
+            assertEquals("SKU1 Ao-thun 120000 10", run("product show SKU1"));
+        }
+
+        @Test
+        void discountWithoutSkus() {
+            assertEquals("ERROR INTERNAL_ERROR", run("price discount 10"));
+            assertEquals("ERROR NOTHING_TO_UNDO", run("price undo"));
+        }
+
+        @Test
+        void databaseErrorKeepsWholeBatch() throws Exception {
+            // Database từ chối giá mới của SKU2, sau khi SKU1 đã được ghi
+            try (Connection connection = DriverManager.getConnection(TEST_DB_URL); Statement statement = connection.createStatement()) {
+                statement.execute("ALTER TABLE products ADD CHECK (sku <> 'SKU2' OR price >= 400000)");
+            }
+            assertEquals("ERROR INTERNAL_ERROR", run("price discount 10 SKU1 SKU2"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("ERROR NOTHING_TO_UNDO", run("price undo"));
         }
     }
 }

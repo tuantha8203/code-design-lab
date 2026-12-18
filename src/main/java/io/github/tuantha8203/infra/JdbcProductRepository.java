@@ -9,6 +9,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class JdbcProductRepository implements ProductRepository {
@@ -83,5 +86,38 @@ public class JdbcProductRepository implements ProductRepository {
         } catch (SQLException e) {
             throw new RepositoryException(e);
         }
+    }
+
+    @Override
+    public void updatePrices(Map<String, Money> prices) {
+        String sql = "UPDATE products SET price = ? WHERE sku = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            // Đóng connection mà chưa commit thì database bỏ mọi thay đổi, nên lỗi giữa chừng không để lại nửa lô
+            connection.setAutoCommit(false);
+            for (Map.Entry<String, Money> entry : prices.entrySet()) {
+                statement.setLong(1, entry.getValue().amount());
+                statement.setString(2, entry.getKey());
+                statement.addBatch();
+            }
+            statement.executeBatch();
+            connection.commit();
+        } catch (SQLException e) {
+            throw new RepositoryException(e);
+        }
+    }
+
+    @Override
+    public List<String> findAllSkus() {
+        String sql = "SELECT sku FROM products ORDER BY sku";
+        List<String> skus = new ArrayList<>();
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet row = statement.executeQuery()) {
+            while (row.next()) {
+                skus.add(row.getString("sku"));
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException(e);
+        }
+        return skus;
     }
 }

@@ -2,8 +2,7 @@ package io.github.tuantha8203;
 
 import com.sun.net.httpserver.HttpServer;
 import io.github.tuantha8203.config.AppConfig;
-import io.github.tuantha8203.controller.ApiController;
-import io.github.tuantha8203.controller.ShopController;
+import io.github.tuantha8203.controller.*;
 import io.github.tuantha8203.external.quickpay.QuickPayClient;
 import io.github.tuantha8203.infra.*;
 import io.github.tuantha8203.repository.*;
@@ -63,6 +62,8 @@ public class Main {
                 new NotificationListener(new LoggingNotifier(new ConsoleEmailNotifier(), "EMAIL", callLog)),
                 new NotificationListener(new RetryingNotifier(new LoggingNotifier(new ConsoleSmsNotifier(smsSimulator), "SMS", callLog)))));
         CustomerService customerService = new CustomerService(customerRepository);
+        UndoHistory undoHistory = new UndoHistory();
+        PriceService priceService = new PriceService(productRepository, undoHistory);
         ProductService productService = new ProductService(productRepository);
         PricingService pricingService = new PricingService(couponRepository, orderRepository, clock);
         CartService cartService = new CartService(cartRepository, productRepository, pricingService);
@@ -79,7 +80,25 @@ public class Main {
         ReportService reportService = new ReportService(orderRepository);
         ExportService exportService = new ExportService(orderRepository, Map.of("csv", new CsvExporter(), "json", new JsonExporter()));
 
-        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, exportService, paymentService, paymentSimulator, smsSimulator, customerService, shopStatus, callLog, productQueryStats);
+        CommandGroup customerCommands = new CustomerCommands(customerService);
+        CommandGroup orderCommands = new OrderCommands(orderService);
+        CommandGroup operationsCommands = new OperationsCommands(smsSimulator, callLog, productQueryStats, shopStatus);
+        // Khóa là từ đầu tiên của lệnh
+        this.controller = new ShopController(Map.ofEntries(
+                Map.entry("product", new ProductCommands(productService)),
+                Map.entry("price", new PriceCommands(priceService, undoHistory)),
+                Map.entry("cart", new CartCommands(cartService)),
+                Map.entry("coupon", new CouponCommands(couponService)),
+                Map.entry("checkout", orderCommands),
+                Map.entry("order", orderCommands),
+                Map.entry("customer", customerCommands),
+                Map.entry("points", customerCommands),
+                Map.entry("report", new ReportCommands(reportService, exportService)),
+                Map.entry("payment", new PaymentCommands(paymentService, paymentSimulator)),
+                Map.entry("sms", operationsCommands),
+                Map.entry("log", operationsCommands),
+                Map.entry("stats", operationsCommands),
+                Map.entry("shop", operationsCommands)));
         this.apiController = new ApiController(productService, cartService, orderService, lock);
     }
 
