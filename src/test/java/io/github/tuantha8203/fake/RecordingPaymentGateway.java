@@ -2,6 +2,7 @@ package io.github.tuantha8203.fake;
 
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.service.PaymentGateway;
+import io.github.tuantha8203.service.PaymentResult;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,11 +11,18 @@ import java.util.List;
 public class RecordingPaymentGateway implements PaymentGateway {
 
     public final List<Money> charged = new ArrayList<>();
-    public boolean accepts = true;
+    public final List<String> paymentRefs = new ArrayList<>();
     private final String name;
+    private List<PaymentResult> answers = List.of(PaymentResult.OK);
 
     public RecordingPaymentGateway(String name) {
         this.name = name;
+    }
+
+    // Trả lời lần lượt từng kết quả, hết thì lặp lại kết quả cuối. Gọi trước lần charge đầu tiên
+    public RecordingPaymentGateway willAnswer(PaymentResult... answers) {
+        this.answers = List.of(answers);
+        return this;
     }
 
     @Override
@@ -23,8 +31,9 @@ public class RecordingPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public boolean charge(String paymentRef, Money amount) {
+    public PaymentResult charge(String paymentRef, Money amount) {
         charged.add(amount);
-        return accepts;
+        paymentRefs.add(paymentRef);
+        return answers.get(Math.min(charged.size(), answers.size()) - 1);
     }
 }

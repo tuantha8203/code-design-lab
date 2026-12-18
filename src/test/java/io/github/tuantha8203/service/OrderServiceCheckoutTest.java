@@ -80,7 +80,7 @@ class OrderServiceCheckoutTest {
     @DisplayName("Thanh toán thất bại: không có gì thay đổi, không gửi thông báo")
     void paymentFailed() {
         carts.addQuantity("alice", "SKU1", new Quantity(2));
-        gateway.accepts = false;
+        gateway.willAnswer(PaymentResult.DECLINED);
 
         assertCheckoutFails(ErrorCode.PAYMENT_FAILED);
 

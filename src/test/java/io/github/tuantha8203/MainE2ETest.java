@@ -38,7 +38,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * report discounts                                                   mỗi dòng: <mã> uses=<lượt> discount=<tổng giảm>
  * report export csv                                                  nội dung CSV
  * payment set <ok|fail|random>                                       OK payment <ok|fail|random>
+ * payment set down <n>                                               OK payment down <n>   (n lần gọi cổng kế tiếp lỗi tạm thời, rồi về ok)
  * payment gateway <fakepay|quickpay>                                 OK payment gateway <tên>   (mặc định fakepay)
+ * log show                                                           mỗi dòng một lần gọi ra ngoài, chưa có thì rỗng
+ * stats product-queries                                              product-queries <số lần đọc bảng products>
+ * stats reset                                                        OK stats reset
  *
  * QUY TẮC
  * - Tiền là số nguyên VND. Tên sản phẩm là một từ, không có dấu cách.
@@ -62,7 +66,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * - FIRST_ORDER_LIMIT: khách chưa có đơn nào thì tổng tiền không được vượt 3000000.
  * - Thanh toán thành công: đơn ở trạng thái PAID, trừ tồn kho, xóa giỏ, ghi một lượt dùng mã.
  * - Đơn có tổng tiền 0 thì không gọi cổng thanh toán, coi như thành công.
- * - Đổi cổng không làm mất chế độ ok / fail / random đang đặt.
+ * - Đổi cổng không làm mất chế độ ok / fail / random / down đang đặt.
+ * - Cổng lỗi tạm thời thì thử lại ngay, tối đa 3 lần tính cả lần đầu. Vẫn lỗi thì báo PAYMENT_FAILED. Bị từ chối thì không thử lại.
+ * - Dòng log: PAY <cổng> amount=<tiền> attempt=<lần thử> <OK|DECLINED|DOWN>, EMAIL confirm <khách> order=<id> attempt=1 OK.
+ * - Mỗi sản phẩm chỉ đọc từ database một lần cho tới khi nó thay đổi. Sản phẩm không tồn tại thì lần nào cũng đọc lại.
  * - Thanh toán thất bại: không tạo đơn, không đổi gì cả.
  * - Database mới thì id đơn hàng bắt đầu từ 1.
  *
@@ -934,6 +941,117 @@ class MainE2ETest {
             run("payment set ok");
             run("cart add alice SKU1 2");
             assertEquals("OK order 1 total=330000", run("checkout alice"));
+        }
+    }
+
+    @Nested
+    @DisplayName("CR8: log, retry và cache")
+    class Cr8LogRetryCache {
+
+        // ===== LOG =====
+
+        @Test
+        void logEmptyAtStart() {
+            assertEquals("", run("log show"));
+        }
+
+        @Test
+        void logCheckout() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=330000 attempt=1 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK"), run("log show"));
+        }
+
+        // ===== RETRY =====
+
+        @Test
+        void payRetrySucceeds() {
+            assertEquals("OK payment down 2", run("payment set down 2"));
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=330000 attempt=1 DOWN",
+                    "PAY fakepay amount=330000 attempt=2 DOWN",
+                    "PAY fakepay amount=330000 attempt=3 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK"), run("log show"));
+        }
+
+        @Test
+        void payRetryGivesUp() {
+            run("payment set down 3");
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR PAYMENT_FAILED", run("checkout alice"));
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=330000 attempt=1 DOWN",
+                    "PAY fakepay amount=330000 attempt=2 DOWN",
+                    "PAY fakepay amount=330000 attempt=3 DOWN"), run("log show"));
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
+        }
+
+        @Test
+        void payDeclinedNoRetry() {
+            run("payment set fail");
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR PAYMENT_FAILED", run("checkout alice"));
+            assertEquals("PAY fakepay amount=330000 attempt=1 DECLINED", run("log show"));
+        }
+
+        @Test
+        void quickPayRetry() {
+            run("payment gateway quickpay");
+            run("payment set down 1");
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+            assertEquals(String.join("\n",
+                    "PAY quickpay amount=180000 attempt=1 DOWN",
+                    "PAY quickpay amount=180000 attempt=2 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK"), run("log show"));
+        }
+
+        // ===== CACHE =====
+
+        @Test
+        void productShowReadsOnce() {
+            assertEquals("OK stats reset", run("stats reset"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("product-queries 1", run("stats product-queries"));
+        }
+
+        @Test
+        void checkoutReadsEachSkuOnce() {
+            run("stats reset");
+            run("cart add alice SKU1 2");
+            run("cart add alice SKU2 1");
+            run("cart show alice");
+            run("checkout alice");
+            assertEquals("product-queries 2", run("stats product-queries"));
+        }
+
+        @Test
+        void cacheSeesStockChange() {
+            run("cart add alice SKU1 2");
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            run("checkout alice");
+            assertEquals("SKU1 Ao-thun 150000 8", run("product show SKU1"));
+        }
+
+        @Test
+        void cacheSeesNewLimit() {
+            run("cart add alice SKU1 3");
+            run("product limit SKU1 2");
+            assertEquals("ERROR QUANTITY_LIMIT_EXCEEDED", run("checkout alice"));
+        }
+
+        @Test
+        void cacheSeesNewProduct() {
+            assertEquals("ERROR PRODUCT_NOT_FOUND", run("product show NEW"));
+            assertEquals("OK product NEW", run("product add NEW Mu 50000 3"));
+            assertEquals("NEW Mu 50000 3", run("product show NEW"));
         }
     }
 }

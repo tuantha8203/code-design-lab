@@ -29,8 +29,10 @@ public class ShopController {
     private final PaymentSimulator paymentSimulator;
     private final CustomerService customerService;
     private final ShopStatus shopStatus;
+    private final CallLog callLog;
+    private final ProductQueryStats productQueryStats;
 
-    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, PaymentSimulator paymentSimulator, CustomerService customerService, ShopStatus shopStatus) {
+    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, PaymentSimulator paymentSimulator, CustomerService customerService, ShopStatus shopStatus, CallLog callLog, ProductQueryStats productQueryStats) {
         this.productService = productService;
         this.cartService = cartService;
         this.couponService = couponService;
@@ -40,6 +42,8 @@ public class ShopController {
         this.paymentSimulator = paymentSimulator;
         this.customerService = customerService;
         this.shopStatus = shopStatus;
+        this.callLog = callLog;
+        this.productQueryStats = productQueryStats;
     }
 
     // Nơi duy nhất đổi lỗi thành chuỗi cho khách
@@ -58,6 +62,11 @@ public class ShopController {
     private String dispatch(String command) {
         String[] parts = command.split(" ");
         // === PAYMENT ===
+        if (parts[0].equals("payment") && parts[1].equals("set") && parts[2].equals("down")) {
+            int times = Integer.parseInt(parts[3]);
+            paymentSimulator.setDown(times);
+            return "OK payment down " + times;
+        }
         if (parts[0].equals("payment") && parts[1].equals("set")) {
             paymentSimulator.setMode(parts[2]);
             return "OK payment " + parts[2];
@@ -65,6 +74,17 @@ public class ShopController {
         if (parts[0].equals("payment") && parts[1].equals("gateway")) {
             paymentService.selectGateway(parts[2]);
             return "OK payment gateway " + parts[2];
+        }
+        // === VẬN HÀNH ===
+        if (parts[0].equals("log") && parts[1].equals("show")) {
+            return callLog.show();
+        }
+        if (parts[0].equals("stats") && parts[1].equals("product-queries")) {
+            return "product-queries " + productQueryStats.count();
+        }
+        if (parts[0].equals("stats") && parts[1].equals("reset")) {
+            productQueryStats.reset();
+            return "OK stats reset";
         }
         // === SHOP ===
         if (parts[0].equals("shop") && parts[1].equals("maintenance") && (parts[2].equals("on") || parts[2].equals("off"))) {

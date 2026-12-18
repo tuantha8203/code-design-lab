@@ -56,7 +56,7 @@ class PaymentServiceTest {
     @Test
     @DisplayName("Số tiền 0đ thì thành công mà không gọi cổng nào")
     void zeroAmountIsNotCharged() {
-        first.accepts = false;
+        first.willAnswer(PaymentResult.DECLINED);
         assertTrue(payment.pay(new Money(0)));
         assertCharged(List.of(), List.of());
     }

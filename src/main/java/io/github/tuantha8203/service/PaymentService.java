@@ -32,6 +32,6 @@ public class PaymentService {
         if (amount.equals(new Money(0))) {
             return true;
         }
-        return selected.charge("PAY-" + UUID.randomUUID(), amount);
+        return selected.charge("PAY-" + UUID.randomUUID(), amount) == PaymentResult.OK;
     }
 }

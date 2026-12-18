@@ -19,7 +19,11 @@ public class Main {
         Database database = new Database(dbUrl);
         database.migrate();
 
-        ProductRepository productRepository = new JdbcProductRepository(database);
+        CallLog callLog = new CallLog();
+        ProductQueryStats productQueryStats = new ProductQueryStats();
+
+        ProductRepository productRepository = new CachingProductRepository(
+                new CountingProductRepository(new JdbcProductRepository(database), productQueryStats));
         CartRepository cartRepository = new JdbcCartRepository(database);
         CustomerRepository customerRepository = new JdbcCustomerRepository(database);
         CouponRepository couponRepository = new JdbcCouponRepository(database);
@@ -30,9 +34,9 @@ public class Main {
         ShopStatus shopStatus = new ShopStatus();
         PaymentSimulator paymentSimulator = new PaymentSimulator();
         PaymentService paymentService = new PaymentService(List.of(
-                new FakePayGateway(paymentSimulator),
-                new QuickPayAdapter(new QuickPayClient("shop"), paymentSimulator)));
-        Notifier notifier = new ConsoleEmailNotifier();
+                withLogAndRetry(new FakePayGateway(paymentSimulator), callLog),
+                withLogAndRetry(new QuickPayAdapter(new QuickPayClient("shop"), paymentSimulator), callLog)));
+        Notifier notifier = new LoggingNotifier(new ConsoleEmailNotifier(), "EMAIL", callLog);
         CustomerService customerService = new CustomerService(customerRepository);
         ProductService productService = new ProductService(productRepository);
         PricingService pricingService = new PricingService(couponRepository, orderRepository, clock);
@@ -49,7 +53,12 @@ public class Main {
         OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, checkoutRules, pricingService, paymentService, notifier, clock);
         ReportService reportService = new ReportService(orderRepository);
 
-        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, paymentSimulator, customerService, shopStatus);
+        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, paymentSimulator, customerService, shopStatus, callLog, productQueryStats);
+    }
+
+    // Log nằm trong, thử lại nằm ngoài: mỗi lần thử một dòng log. Đổi thứ tự thì chỉ còn một dòng cho kết quả cuối
+    private static PaymentGateway withLogAndRetry(PaymentGateway gateway, CallLog callLog) {
+        return new RetryingPaymentGateway(new LoggingPaymentGateway(gateway, callLog));
     }
 
     static void main() {
