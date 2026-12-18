@@ -37,11 +37,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * QUY TẮC
  * - Tiền là số nguyên VND. Tên sản phẩm là một từ, không có dấu cách.
  * - Kết quả nhiều dòng nối bằng "\n", không có "\n" ở cuối.
- * - Phí ship cố định 30000. Mã giảm giá chỉ giảm trên tạm tính (subtotal), không giảm phí ship.
+ * - Phí ship cố định 30000. Mã giảm giá chỉ giảm trên tạm tính (subtotal), trừ FREESHIP.
  * - PERCENT: giảm = subtotal * giá trị / 100, làm tròn xuống, không vượt "giảm tối đa" (0 = không giới hạn).
  * - FIXED: giảm = giá trị, nhưng không vượt subtotal. Cột "giảm tối đa" ghi 0.
  * - FREESHIP: phí ship về 0, discount giữ 0. Cột "giá trị" và "giảm tối đa" ghi 0.
  * - BUY2GET1: với từng sản phẩm, cứ 3 cái thì 1 cái miễn phí. Cột "giá trị" và "giảm tối đa" ghi 0.
+ * - Loại mã khác bốn loại trên: coupon add báo INVALID_COUPON và không lưu.
  * - Mã còn hạn tới hết ngày hạn dùng. Đủ điều kiện khi subtotal >= đơn tối thiểu.
  * - Thứ tự kiểm tra mã: NOT_FOUND -> EXPIRED -> MIN_ORDER_NOT_MET -> ALREADY_USED -> USAGE_LIMIT_REACHED.
  * - Thanh toán thành công: đơn ở trạng thái PAID, trừ tồn kho, xóa giỏ, ghi một lượt dùng mã.
@@ -191,6 +192,24 @@ class MainE2ETest {
             run("coupon add GIAM500K FIXED 500000 0 " + FUTURE + " 0 100");
             run("cart add alice SKU1 1");
             assertEquals(breakdown(150000, 150000, 30000, 30000), run("cart show alice GIAM500K"));
+        }
+
+        @Test
+        @DisplayName("Tạo mã với loại không tồn tại thì báo lỗi và không lưu")
+        void unknownCouponTypeIsRejected() {
+            assertEquals("ERROR INVALID_COUPON", run("coupon add TET FRESHIP 0 0 " + FUTURE + " 0 100"));
+            run("cart add alice SKU1 1");
+            assertEquals("ERROR COUPON_NOT_FOUND", run("cart show alice TET"));
+        }
+
+        @Test
+        @DisplayName("Loại mã lạ đã nằm sẵn trong database thì lộ ra lỗi, không âm thầm giảm 0 đồng")
+        void unknownTypeInDatabaseIsNotSilent() throws Exception {
+            try (Connection connection = DriverManager.getConnection(TEST_DB_URL); Statement statement = connection.createStatement()) {
+                statement.execute("INSERT INTO coupons VALUES ('OLD', 'FRESHIP', 0, 0, '" + FUTURE + "', 0, 100)");
+            }
+            run("cart add alice SKU1 1");
+            assertEquals("ERROR INTERNAL_ERROR", run("cart show alice OLD"));
         }
 
         @Test

@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 public class Coupon {
     private final CouponCode code; // mã giảm giá
-    private final String type; // Tên loại mã, xem discountFor
+    private final String type; // Tên loại mã, xem DiscountFactory
     private final long value; // Giá trị dựa trên type, nếu type = PERCENT thì value từ 0 - 100, type = FIXED thì value chính là số tiền giảm, các loại khác ghi 0
     private final Money maxDiscount; // Giá trị giảm tối đa, chỉ dành cho type = PERCENT. Ví dụ tôi muốn giảm tối đa 100.000 VND
     private final LocalDate expiresOn; // Thời gian của mã giảm giá, hết thời hạn không thể sử dụng
@@ -26,18 +26,7 @@ public class Coupon {
         this.expiresOn = expiresOn;
         this.minOrder = minOrder;
         this.maxUses = maxUses;
-        this.discount = discountFor(type, value, maxDiscount);
-    }
-
-    // Nơi duy nhất đổi tên loại mã thành cách giảm giá. Loại lạ thì không giảm gì
-    private static Discount discountFor(String type, long value, Money maxDiscount) {
-        return switch (type) {
-            case "PERCENT" -> new PercentDiscount(value, maxDiscount);
-            case "FIXED" -> new FixedDiscount(new Money(value));
-            case "FREESHIP" -> new FreeShippingDiscount();
-            case "BUY2GET1" -> new BuyTwoGetOneDiscount();
-            default -> (before, lines) -> before;
-        };
+        this.discount = DiscountFactory.create(type, value, maxDiscount);
     }
 
     public CouponCode getCode() {
