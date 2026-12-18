@@ -10,18 +10,22 @@ Làm theo 5 bước trong [Cách đi một plan](../spec.md#cách-đi-một-plan
 ## Nội dung
 
 - **Kiến thức:** kiểu con phải giữ đúng hợp đồng của kiểu cha: không đòi đầu vào chặt hơn, không trả kết quả lỏng hơn, không ném lỗi người gọi không ngờ tới.
-- **Chỗ áp dụng:** `FakePayAdapter` và `QuickPayAdapter` sau interface `PaymentGateway` (làm sau plan P3). Chỗ thứ hai: `JdbcCouponRepository` và bản in-memory.
-- **Nỗi đau:** CR5. Một cổng ném exception, cổng kia trả mã lỗi, nên checkout phải kiểm tra `instanceof`.
+- **Chỗ áp dụng:** `FakePayGateway`, `QuickPayAdapter` và `RecordingPaymentGateway` sau interface `PaymentGateway`; `JdbcCouponRepository` và `InMemoryCouponRepository` sau interface `CouponRepository`.
+- **Nỗi đau:**
+  - CR5: hai cổng khác nhau với số tiền 0đ. Giờ lời hứa "amount luôn lớn hơn 0" mới chỉ là comment, chưa có gì kiểm tra.
+  - Thêm trùng mã giảm giá: bản JDBC ném `RepositoryException`, bản in-memory lặng lẽ ghi đè. Unit test chạy trên bản in-memory nên không thấy lỗi này.
 - **Việc làm:**
-  1. Viết hợp đồng của `PaymentGateway` thành comment: tiền tính bằng đơn vị gì, lỗi báo thế nào, gọi hai lần cùng mã giao dịch thì chuyện gì xảy ra.
-  2. Viết một bộ contract test trừu tượng, chạy chung cho mọi implementation, kể cả bản fake dùng trong test.
-  3. Làm tương tự cho `CouponRepository`.
-- **Thử để thấy:** cho `QuickPayAdapter.refund()` ném `UnsupportedOperationException` rồi xem chỗ gọi vỡ thế nào. Cách sửa là quay lại ý của S4: tách `Refundable` thành interface riêng.
-- **Xong khi:** contract test xanh cho mọi implementation; checkout không còn `instanceof` hay kiểm tra tên cổng.
+  1. Viết rõ hợp đồng trong comment của `PaymentGateway`: đơn vị tiền, đầu vào hợp lệ, cách báo bị từ chối, và người gọi phải dùng `paymentRef` mới cho mỗi lần gọi (gọi lại cùng mã có thể bị trừ tiền hai lần). Làm tương tự cho `CouponRepository`.
+  2. Contract test trừu tượng `PaymentGatewayContract`, chạy cho cả ba cổng.
+  3. Contract test trừu tượng `CouponRepositoryContract`, chạy cho cả hai bản. Test trùng mã đỏ ở bản in-memory trước, rồi mới sửa bản đó. Bản JDBC dùng schema riêng `contract`.
+- **Thử để thấy:** trong một file test riêng, với class rút gọn: cổng không hoàn tiền được mà `refund()` ném `UnsupportedOperationException` thì chỗ gọi vỡ thế nào, và tách `Refundable` (ý của S4) sửa ra sao. Code thật chưa có `refund` (CR7) nên không thêm vào.
+- **Không làm lại CR5:** đã làm ở P3. Code cũng chưa từng có `instanceof` để gỡ.
+- **Không nên dùng khi:** interface chỉ có một implementation và không có bản giả.
+- **Xong khi:** contract test xanh cho mọi implementation, và trong bộ test chung không có `if` theo class nào.
 - **Tài liệu:** mục 5.2.3.
 
 ## Đánh dấu hoàn thành
 
-- [ ] Đạt dòng "Xong khi" ở trên
-- [ ] Làm lại CR5 trên code mới và điền cột "sau refactor" trong nhật ký đau
-- [ ] Hoàn thành file learning [`docs/learning/17-S3-liskov-substitution.md`](../learning/17-S3-liskov-substitution.md)
+- [x] Đạt dòng "Xong khi" ở trên
+- [x] CR5 đã làm lại ở P3; số liệu nằm trong nhật ký đau
+- [x] Hoàn thành file learning [`docs/learning/17-S3-liskov-substitution.md`](../learning/17-S3-liskov-substitution.md)
