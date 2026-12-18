@@ -1,26 +1,26 @@
 package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.model.Order;
-import io.github.tuantha8203.repository.OrderRepository;
+import io.github.tuantha8203.repository.ReportQueries;
 
 import java.time.LocalDate;
 import java.util.List;
 
 public class ReportService {
 
-    private final OrderRepository orderRepository;
+    private final ReportQueries reportQueries;
 
-    public ReportService(OrderRepository orderRepository) {
-        this.orderRepository = orderRepository;
+    public ReportService(ReportQueries reportQueries) {
+        this.reportQueries = reportQueries;
     }
 
     public String revenue(LocalDate date) {
-        long[] result = orderRepository.sumRevenueOn(date);
+        long[] result = reportQueries.sumRevenueOn(date);
         return "revenue " + date + " orders=" + result[0] + " total=" + result[1];
     }
 
     public String topProducts(int limit) {
-        List<String[]> rows = orderRepository.topProducts(limit);
+        List<String[]> rows = reportQueries.topProducts(limit);
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < rows.size(); i++) {
             if (i > 0) {
@@ -32,7 +32,7 @@ public class ReportService {
     }
 
     public String discounts() {
-        List<String[]> rows = orderRepository.discountsByCoupon();
+        List<String[]> rows = reportQueries.discountsByCoupon();
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < rows.size(); i++) {
             if (i > 0) {
@@ -46,7 +46,7 @@ public class ReportService {
     }
 
     public String exportCsv() {
-        List<Order> orders = orderRepository.findAll();
+        List<Order> orders = reportQueries.findAll();
         StringBuilder sb = new StringBuilder("order_id,date,customer,subtotal,discount,shipping,total");
         for (Order order : orders) {
             sb.append("\n")

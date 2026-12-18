@@ -19,7 +19,8 @@ public class Main {
         ProductRepository productRepository = new JdbcProductRepository(database);
         CartRepository cartRepository = new JdbcCartRepository(database);
         CouponRepository couponRepository = new JdbcCouponRepository(database);
-        OrderRepository orderRepository = new JdbcOrderRepository(database);
+        // Một object, ba vai: lưu đơn, đếm lượt dùng mã, số liệu báo cáo
+        JdbcOrderRepository orderRepository = new JdbcOrderRepository(database);
 
         Clock clock = Clock.systemDefaultZone();
         PaymentService paymentService = new PaymentService();

@@ -6,7 +6,7 @@ import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.repository.CouponRepository;
-import io.github.tuantha8203.repository.OrderRepository;
+import io.github.tuantha8203.repository.CouponUsage;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -18,12 +18,12 @@ public class PricingService {
     private static final Money SHIPPING_FEE = new Money(30000);
 
     private final CouponRepository couponRepository;
-    private final OrderRepository orderRepository;
+    private final CouponUsage couponUsage;
     private final Clock clock;
 
-    public PricingService(CouponRepository couponRepository, OrderRepository orderRepository, Clock clock) {
+    public PricingService(CouponRepository couponRepository, CouponUsage couponUsage, Clock clock) {
         this.couponRepository = couponRepository;
-        this.orderRepository = orderRepository;
+        this.couponUsage = couponUsage;
         this.clock = clock;
     }
 
@@ -52,10 +52,10 @@ public class PricingService {
         if (subtotal.isLessThan(coupon.getMinOrder())) {
             throw new RuntimeException("COUPON_MIN_ORDER_NOT_MET");
         }
-        if (orderRepository.countByCustomerAndCoupon(customer, couponCode) > 0) {
+        if (couponUsage.countByCustomerAndCoupon(customer, couponCode) > 0) {
             throw new RuntimeException("COUPON_ALREADY_USED");
         }
-        if (orderRepository.countByCoupon(couponCode) >= coupon.getMaxUses()) {
+        if (couponUsage.countByCoupon(couponCode) >= coupon.getMaxUses()) {
             throw new RuntimeException("COUPON_USAGE_LIMIT_REACHED");
         }
         return coupon;

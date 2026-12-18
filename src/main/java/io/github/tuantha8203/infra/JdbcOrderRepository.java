@@ -5,7 +5,9 @@ import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.repository.CouponUsage;
 import io.github.tuantha8203.repository.OrderRepository;
+import io.github.tuantha8203.repository.ReportQueries;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -15,7 +17,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-public class JdbcOrderRepository implements OrderRepository {
+public class JdbcOrderRepository implements OrderRepository, CouponUsage, ReportQueries {
 
     private final Database database;
 
