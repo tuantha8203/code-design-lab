@@ -28,6 +28,11 @@ public class InMemoryProductRepository implements ProductRepository {
     }
 
     @Override
+    public void increaseStock(String sku, int quantity) {
+        reduceStock(sku, -quantity);
+    }
+
+    @Override
     public void updateMaxPerOrder(String sku, int maxPerOrder) {
         Product old = products.get(sku);
         products.put(sku, new Product(sku, old.getName(), old.getPrice(), old.getStock(), maxPerOrder));

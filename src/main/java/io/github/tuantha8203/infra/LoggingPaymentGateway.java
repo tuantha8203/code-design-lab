@@ -10,8 +10,7 @@ public class LoggingPaymentGateway implements PaymentGateway {
 
     private final PaymentGateway inner;
     private final CallLog log;
-    private String lastRef;
-    private int attempt;
+    private final AttemptCounter attempts = new AttemptCounter();
 
     public LoggingPaymentGateway(PaymentGateway inner, CallLog log) {
         this.inner = inner;
@@ -26,9 +25,7 @@ public class LoggingPaymentGateway implements PaymentGateway {
     @Override
     public PaymentResult charge(String paymentRef, Money amount) {
         // Lớp này không biết có ai đang thử lại. Cùng paymentRef là cùng một lần thanh toán, nên đếm theo mã đó
-        attempt = paymentRef.equals(lastRef) ? attempt + 1 : 1;
-        lastRef = paymentRef;
-
+        int attempt = attempts.next(paymentRef);
         PaymentResult result = inner.charge(paymentRef, amount);
         log.add("PAY " + name() + " amount=" + amount.amount() + " attempt=" + attempt + " " + result);
         return result;

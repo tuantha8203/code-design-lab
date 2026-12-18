@@ -187,7 +187,7 @@ public class ShopController {
         if (parts[0].equals("order") && parts[1].equals("show")) {
             long id = Long.parseLong(parts[2]);
             Order order = orderService.getOrder(id);
-            return "order " + order.id() + " " + order.customer() + " " + order.status() + " total=" + order.price().total().amount();
+            return "order " + order.id() + " " + order.customer() + " " + order.state().name() + " total=" + order.price().total().amount();
         }
         if (parts[0].equals("order") && parts[1].equals("ship")) {
             long id = Long.parseLong(parts[2]);
@@ -198,6 +198,11 @@ public class ShopController {
             long id = Long.parseLong(parts[2]);
             orderService.completeOrder(id);
             return "OK order " + id + " COMPLETED";
+        }
+        if (parts[0].equals("order") && parts[1].equals("cancel")) {
+            long id = Long.parseLong(parts[2]);
+            orderService.cancelOrder(id);
+            return "OK order " + id + " CANCELLED";
         }
         // === REPORT ===
         if (parts[0].equals("report") && parts[1].equals("revenue")) {

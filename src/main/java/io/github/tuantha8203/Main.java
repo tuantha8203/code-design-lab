@@ -33,9 +33,12 @@ public class Main {
         Clock clock = Clock.systemDefaultZone();
         ShopStatus shopStatus = new ShopStatus();
         PaymentSimulator paymentSimulator = new PaymentSimulator();
-        PaymentService paymentService = new PaymentService(List.of(
-                withLogAndRetry(new FakePayGateway(paymentSimulator), callLog),
-                withLogAndRetry(new QuickPayAdapter(new QuickPayClient("shop"), paymentSimulator), callLog)));
+        FakePayGateway fakePay = new FakePayGateway(paymentSimulator);
+        QuickPayAdapter quickPay = new QuickPayAdapter(new QuickPayClient("shop"), paymentSimulator);
+        // QuickPay không hoàn tiền được nên không có trong danh sách thứ hai
+        PaymentService paymentService = new PaymentService(
+                List.of(withLogAndRetry(fakePay, callLog), withLogAndRetry(quickPay, callLog)),
+                List.of(new RetryingRefund(new LoggingRefund(fakePay, callLog))));
         Notifier notifier = new LoggingNotifier(new ConsoleEmailNotifier(), "EMAIL", callLog);
         CustomerService customerService = new CustomerService(customerRepository);
         ProductService productService = new ProductService(productRepository);

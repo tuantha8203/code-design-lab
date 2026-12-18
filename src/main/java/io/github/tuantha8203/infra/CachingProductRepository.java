@@ -45,6 +45,12 @@ public class CachingProductRepository implements ProductRepository {
     }
 
     @Override
+    public void increaseStock(String sku, int quantity) {
+        cache.remove(sku);
+        inner.increaseStock(sku, quantity);
+    }
+
+    @Override
     public void updateMaxPerOrder(String sku, int maxPerOrder) {
         cache.remove(sku);
         inner.updateMaxPerOrder(sku, maxPerOrder);

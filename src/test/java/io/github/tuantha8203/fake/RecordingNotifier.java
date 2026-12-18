@@ -13,9 +13,15 @@ public class RecordingNotifier implements Notifier {
     }
 
     public final List<Sent> sent = new ArrayList<>();
+    public final List<Sent> cancelled = new ArrayList<>();
 
     @Override
     public void sendOrderConfirmation(String customer, long orderId, Money total) {
         sent.add(new Sent(customer, orderId, total));
+    }
+
+    @Override
+    public void sendOrderCancellation(String customer, long orderId, Money total) {
+        cancelled.add(new Sent(customer, orderId, total));
     }
 }

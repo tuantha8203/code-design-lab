@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * checkout <khách> [mã1] [mã2]                                       OK order <id> total=<tổng>
  * order show <id>                                                    order <id> <khách> <trạng thái> total=<tổng>
  * order ship <id> / order complete <id>                              OK order <id> SHIPPING / COMPLETED
+ * order cancel <id>                                                  OK order <id> CANCELLED
  * shop maintenance on / off                                          OK maintenance on / off
  * customer block <khách> / customer unblock <khách>                  OK customer <khách> blocked / unblocked
  * report revenue <yyyy-MM-dd>                                        revenue <ngày> orders=<số đơn> total=<tổng>
@@ -63,14 +64,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * - Thứ tự kiểm tra từng mã: NOT_FOUND -> EXPIRED -> MIN_ORDER_NOT_MET -> ALREADY_USED -> USAGE_LIMIT_REACHED.
  * - Thứ tự kiểm tra khi checkout: SHOP_CLOSED -> CART_EMPTY -> CUSTOMER_BLOCKED -> QUANTITY_LIMIT_EXCEEDED -> OUT_OF_STOCK
  *   -> luật mã giảm giá -> FIRST_ORDER_LIMIT -> PAYMENT_FAILED. cart show chỉ xem giá, không chạy các luật đặt hàng.
- * - FIRST_ORDER_LIMIT: khách chưa có đơn nào thì tổng tiền không được vượt 3000000.
+ * - FIRST_ORDER_LIMIT: khách chưa có đơn nào (không tính đơn đã hủy) thì tổng tiền không được vượt 3000000.
  * - Thanh toán thành công: đơn ở trạng thái PAID, trừ tồn kho, xóa giỏ, ghi một lượt dùng mã.
  * - Đơn có tổng tiền 0 thì không gọi cổng thanh toán, coi như thành công.
  * - Đổi cổng không làm mất chế độ ok / fail / random / down đang đặt.
  * - Cổng lỗi tạm thời thì thử lại ngay, tối đa 3 lần tính cả lần đầu. Vẫn lỗi thì báo PAYMENT_FAILED. Bị từ chối thì không thử lại.
- * - Dòng log: PAY <cổng> amount=<tiền> attempt=<lần thử> <OK|DECLINED|DOWN>, EMAIL confirm <khách> order=<id> attempt=1 OK.
+ * - Dòng log: PAY <cổng> amount=<tiền> attempt=<lần thử> <OK|DECLINED|DOWN>, REFUND giống PAY,
+ *   EMAIL <confirm|cancel> <khách> order=<id> attempt=1 OK.
  * - Mỗi sản phẩm chỉ đọc từ database một lần cho tới khi nó thay đổi. Sản phẩm không tồn tại thì lần nào cũng đọc lại.
  * - Thanh toán thất bại: không tạo đơn, không đổi gì cả.
+ * - Trạng thái đơn: PAID -> SHIPPING -> COMPLETED, PAID -> CANCELLED. Chuyển khác đi thì báo INVALID_STATUS, đơn giữ nguyên.
+ * - Hủy đơn: hoàn tiền qua cổng đã thu (đơn 0đ thì không gọi cổng), cộng lại kho, trả lại lượt dùng mã. Không khôi phục giỏ.
+ *   Thứ tự kiểm tra: ORDER_NOT_FOUND -> INVALID_STATUS -> REFUND_NOT_SUPPORTED (quickpay) -> REFUND_FAILED. Lỗi thì không đổi gì.
+ * - Báo cáo doanh thu, top sản phẩm, giảm giá không tính đơn đã hủy. CSV vẫn có.
  * - Database mới thì id đơn hàng bắt đầu từ 1.
  *
  * MÃ LỖI (in ra "ERROR <mã>")
@@ -78,7 +84,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * COUPON_MIN_ORDER_NOT_MET, COUPON_ALREADY_USED, COUPON_USAGE_LIMIT_REACHED, COUPON_COMBINATION_NOT_ALLOWED,
  * COUPON_NOT_APPLICABLE, SHIPPING_METHOD_NOT_FOUND,
  * SHOP_CLOSED, CUSTOMER_BLOCKED, QUANTITY_LIMIT_EXCEEDED, FIRST_ORDER_LIMIT,
- * PAYMENT_FAILED, PAYMENT_GATEWAY_NOT_FOUND, ORDER_NOT_FOUND, INVALID_PRICE, INVALID_QUANTITY, INVALID_COUPON, UNKNOWN_COMMAND,
+ * PAYMENT_FAILED, PAYMENT_GATEWAY_NOT_FOUND, ORDER_NOT_FOUND, INVALID_STATUS, REFUND_NOT_SUPPORTED,
+ * REFUND_FAILED, INVALID_PRICE, INVALID_QUANTITY, INVALID_COUPON, UNKNOWN_COMMAND,
  * INTERNAL_ERROR (mọi lỗi ngoài dự kiến: database lỗi, tràn số tiền, lệnh thiếu hoặc sai tham số; chi tiết chỉ ghi ra log)
  */
 class MainE2ETest {
@@ -1052,6 +1059,171 @@ class MainE2ETest {
             assertEquals("ERROR PRODUCT_NOT_FOUND", run("product show NEW"));
             assertEquals("OK product NEW", run("product add NEW Mu 50000 3"));
             assertEquals("NEW Mu 50000 3", run("product show NEW"));
+        }
+    }
+
+    @Nested
+    @DisplayName("CR7: huỷ đơn và hoàn tiền")
+    class Cr7CancelOrder {
+
+        @Test
+        void cancelPaidOrder() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            assertEquals("OK order 1 CANCELLED", run("order cancel 1"));
+            assertEquals("order 1 alice CANCELLED total=180000", run("order show 1"));
+        }
+
+        @Test
+        void cancelUnknownOrder() {
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order cancel 99"));
+        }
+
+        @Test
+        void cannotCancelShipping() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("order ship 1");
+            assertEquals("ERROR INVALID_STATUS", run("order cancel 1"));
+            assertEquals("order 1 alice SHIPPING total=180000", run("order show 1"));
+        }
+
+        @Test
+        void cannotCancelTwice() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("order cancel 1");
+            assertEquals("ERROR INVALID_STATUS", run("order cancel 1"));
+        }
+
+        @Test
+        void cannotShipCancelled() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("order cancel 1");
+            assertEquals("ERROR INVALID_STATUS", run("order ship 1"));
+            assertEquals("order 1 alice CANCELLED total=180000", run("order show 1"));
+        }
+
+        @Test
+        void cannotShipTwice() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("order ship 1");
+            assertEquals("ERROR INVALID_STATUS", run("order ship 1"));
+        }
+
+        @Test
+        void cannotCompletePaidOrder() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            assertEquals("ERROR INVALID_STATUS", run("order complete 1"));
+            assertEquals("order 1 alice PAID total=180000", run("order show 1"));
+        }
+
+        @Test
+        void cancelRestoresStock() {
+            run("cart add alice SKU1 2");
+            run("cart add alice SKU2 1");
+            run("checkout alice");
+            assertEquals("SKU1 Ao-thun 150000 8", run("product show SKU1"));
+            assertEquals("SKU2 Quan-jean 400000 4", run("product show SKU2"));
+
+            run("order cancel 1");
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+            assertEquals("SKU2 Quan-jean 400000 5", run("product show SKU2"));
+        }
+
+        @Test
+        void cancelFreesCoupon() {
+            // mã chỉ dùng được 1 lượt trên toàn hệ thống
+            run("coupon add ONE FIXED 20000 0 " + FUTURE + " 0 1");
+
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 1 total=160000", run("checkout alice ONE"));
+            run("order cancel 1");
+
+            // lượt được trả lại: khách khác dùng được
+            run("cart add bob SKU1 1");
+            assertEquals("OK order 2 total=160000", run("checkout bob ONE"));
+            run("order cancel 2");
+
+            // alice dùng lại được mã mình đã dùng ở đơn đã huỷ
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 3 total=160000", run("checkout alice ONE"));
+        }
+
+        @Test
+        void refundFailChangesNothing() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            run("payment set fail");
+            assertEquals("ERROR REFUND_FAILED", run("order cancel 1"));
+            assertEquals("order 1 alice PAID total=330000", run("order show 1"));
+            assertEquals("SKU1 Ao-thun 150000 8", run("product show SKU1"));
+        }
+
+        @Test
+        void quickPayOrderCannotBeCancelled() {
+            run("payment gateway quickpay");
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+
+            // đổi cổng sau khi mua: hoàn tiền vẫn phải đi theo cổng của đơn
+            run("payment gateway fakepay");
+            assertEquals("ERROR REFUND_NOT_SUPPORTED", run("order cancel 1"));
+            assertEquals("order 1 alice PAID total=180000", run("order show 1"));
+            assertEquals("SKU1 Ao-thun 150000 9", run("product show SKU1"));
+        }
+
+        @Test
+        void reportsExcludeCancelled() {
+            addSale10();
+            run("cart add alice SKU1 2");
+            run("checkout alice SALE10");          // đơn 1: 300000, giảm 30000
+            run("cart add bob SKU2 1");
+            run("checkout bob");                   // đơn 2: 430000
+            run("order cancel 1");
+
+            assertEquals("revenue " + TODAY + " orders=1 total=430000", run("report revenue " + TODAY));
+            assertEquals("SKU2 qty=1", run("report top-products 5"));
+            assertEquals("", run("report discounts"));
+        }
+
+        @Test
+        void cancelIsLogged() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            run("payment set down 1");
+            assertEquals("OK order 1 CANCELLED", run("order cancel 1"));
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=330000 attempt=1 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "REFUND fakepay amount=330000 attempt=1 DOWN",
+                    "REFUND fakepay amount=330000 attempt=2 OK",
+                    "EMAIL cancel alice order=1 attempt=1 OK"), run("log show"));
+        }
+
+        @Test
+        void zeroTotalOrderCancelsWithoutGateway() {
+            run("payment gateway quickpay");
+            run("coupon add GIAM500K FIXED 500000 0 " + FUTURE + " 0 100");
+            run("coupon add SHIP0 FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart add alice SKU1 2");
+            run("checkout alice GIAM500K SHIP0");
+            // không có gì để hoàn, nên QuickPay không hoàn tiền được cũng không sao
+            assertEquals("OK order 1 CANCELLED", run("order cancel 1"));
+        }
+
+        @Test
+        void cancelledOrderDoesNotLiftFirstOrderLimit() {
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            run("order cancel 1");
+
+            run("cart add alice SKU1 10");
+            run("cart add alice SKU2 5");
+            assertEquals("ERROR FIRST_ORDER_LIMIT", run("checkout alice"));
         }
     }
 }

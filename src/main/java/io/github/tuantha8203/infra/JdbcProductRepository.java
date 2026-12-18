@@ -62,6 +62,18 @@ public class JdbcProductRepository implements ProductRepository {
     }
 
     @Override
+    public void increaseStock(String sku, int quantity) {
+        String sql = "UPDATE products SET stock = stock + ? WHERE sku = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, quantity);
+            statement.setString(2, sku);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RepositoryException(e);
+        }
+    }
+
+    @Override
     public void updateMaxPerOrder(String sku, int maxPerOrder) {
         String sql = "UPDATE products SET max_per_order = ? WHERE sku = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {

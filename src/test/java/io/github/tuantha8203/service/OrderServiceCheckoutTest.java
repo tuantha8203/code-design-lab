@@ -43,7 +43,7 @@ class OrderServiceCheckoutTest {
     private final InMemoryCartRepository carts = new InMemoryCartRepository();
     private final InMemoryOrderRepository orders = new InMemoryOrderRepository();
     private final RecordingPaymentGateway gateway = new RecordingPaymentGateway("test");
-    private final PaymentService payment = new PaymentService(List.of(gateway));
+    private final PaymentService payment = new PaymentService(List.of(gateway), List.of());
     private final RecordingNotifier notifier = new RecordingNotifier();
     private final PricingService pricing = new PricingService(new InMemoryCouponRepository(), orders, CLOCK);
     private final CheckoutRules rules = new CheckoutRules(List.of(new CartNotEmptyRule(), new InStockRule(products)), List.of());

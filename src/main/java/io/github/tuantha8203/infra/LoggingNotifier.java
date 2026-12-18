@@ -20,7 +20,17 @@ public class LoggingNotifier implements Notifier {
     @Override
     public void sendOrderConfirmation(String customer, long orderId, Money total) {
         inner.sendOrderConfirmation(customer, orderId, total);
-        // Notifier chưa có cách báo lỗi và chưa ai thử lại, nên luôn là lần 1 và OK
-        log.add(channel + " confirm " + customer + " order=" + orderId + " attempt=1 OK");
+        addLine("confirm", customer, orderId);
+    }
+
+    @Override
+    public void sendOrderCancellation(String customer, long orderId, Money total) {
+        inner.sendOrderCancellation(customer, orderId, total);
+        addLine("cancel", customer, orderId);
+    }
+
+    // Notifier chưa có cách báo lỗi và chưa ai thử lại, nên luôn là lần 1 và OK
+    private void addLine(String action, String customer, long orderId) {
+        log.add(channel + " " + action + " " + customer + " order=" + orderId + " attempt=1 OK");
     }
 }

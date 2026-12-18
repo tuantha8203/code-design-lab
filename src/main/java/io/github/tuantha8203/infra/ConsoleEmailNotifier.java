@@ -9,4 +9,9 @@ public class ConsoleEmailNotifier implements Notifier {
     public void sendOrderConfirmation(String customer, long orderId, Money total) {
         System.out.println("[EMAIL] Gửi tới " + customer + ": đơn #" + orderId + " đã thanh toán, tổng " + total.amount());
     }
+
+    @Override
+    public void sendOrderCancellation(String customer, long orderId, Money total) {
+        System.out.println("[EMAIL] Gửi tới " + customer + ": đơn #" + orderId + " đã hủy, hoàn " + total.amount());
+    }
 }

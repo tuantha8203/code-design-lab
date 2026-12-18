@@ -297,12 +297,12 @@ order 2 binh SHIPPING total=380000
 > order show 3
 order 3 chi PAID total=86000
 
-# Hành vi hiện tại: complete một đơn chưa ship vẫn OK. Ghi lại, không sửa trong NT1.
+# Đơn chưa giao thì không hoàn tất được (CR7).
 > order complete 3
-OK order 3 COMPLETED
+ERROR INVALID_STATUS
 
 > order show 3
-order 3 chi COMPLETED total=86000
+order 3 chi PAID total=86000
 
 > order show 999
 ERROR ORDER_NOT_FOUND

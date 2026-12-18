@@ -59,7 +59,7 @@ public class OrderService {
         }
 
         // 5. lưu đơn
-        Order order = new Order(0, customer, "PAID", pricedCart.coupons(), shippingMethod, price, LocalDate.now(clock), lines);
+        Order order = new Order(0, customer, new PaidState(), pricedCart.coupons(), paymentService.selectedGateway(), shippingMethod, price, LocalDate.now(clock), lines);
         Order savedOrder = order.withId(orderRepository.insert(order));
 
         // 6. lưu mã đã dùng, dòng hàng, trừ kho
@@ -79,13 +79,30 @@ public class OrderService {
     }
 
     public void shipOrder(long id) {
-        getOrder(id);
-        orderRepository.updateStatus(id, "SHIPPING");
+        orderRepository.updateState(id, getOrder(id).state().ship());
     }
 
     public void completeOrder(long id) {
-        getOrder(id);
-        orderRepository.updateStatus(id, "COMPLETED");
+        orderRepository.updateState(id, getOrder(id).state().complete());
+    }
+
+    /*
+     * Trả lại những gì checkout đã lấy. Thêm một việc vào checkout thì xem lại ở đây.
+     * Chưa có transaction, nên thứ tự là có chủ ý: hoàn tiền trước, để thất bại thì chưa có gì đổi; đổi trạng thái ngay sau
+     * đó, để bước sau có hỏng thì cũng không hoàn tiền lần hai.
+     */
+    public void cancelOrder(long id) {
+        Order order = getOrder(id);
+        OrderState cancelled = order.state().cancel();
+        Money total = order.price().total();
+
+        // Mã cố định theo đơn, để gọi lại thì cổng nhận ra là lần hoàn tiền cũ
+        paymentService.refund(order.paymentGateway(), "REFUND-" + id, total);
+        orderRepository.updateState(id, cancelled);
+        for (OrderLine line : order.lines()) {
+            productRepository.increaseStock(line.sku(), line.quantity().value());
+        }
+        notifier.sendOrderCancellation(order.customer(), id, total);
     }
 
     public Order getOrder(long id) {

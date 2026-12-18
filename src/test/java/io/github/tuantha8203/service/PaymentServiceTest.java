@@ -20,7 +20,7 @@ class PaymentServiceTest {
 
     private final RecordingPaymentGateway first = new RecordingPaymentGateway("first");
     private final RecordingPaymentGateway second = new RecordingPaymentGateway("second");
-    private final PaymentService payment = new PaymentService(List.of(first, second));
+    private final PaymentService payment = new PaymentService(List.of(first, second), List.of());
 
     private void assertCharged(List<Money> byFirst, List<Money> bySecond) {
         assertEquals(byFirst, first.charged);

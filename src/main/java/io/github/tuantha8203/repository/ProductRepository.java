@@ -12,5 +12,7 @@ public interface ProductRepository {
 
     void reduceStock(String sku, int quantity);
 
+    void increaseStock(String sku, int quantity);
+
     void updateMaxPerOrder(String sku, int maxPerOrder);
 }

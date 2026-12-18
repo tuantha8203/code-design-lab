@@ -34,6 +34,11 @@ public class CountingProductRepository implements ProductRepository {
     }
 
     @Override
+    public void increaseStock(String sku, int quantity) {
+        inner.increaseStock(sku, quantity);
+    }
+
+    @Override
     public void updateMaxPerOrder(String sku, int maxPerOrder) {
         inner.updateMaxPerOrder(sku, maxPerOrder);
     }

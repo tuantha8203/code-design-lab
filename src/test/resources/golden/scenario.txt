@@ -118,7 +118,7 @@ order show 1
 order ship 2
 order show 2
 order show 3
-# Hành vi hiện tại: complete một đơn chưa ship vẫn OK. Ghi lại, không sửa trong NT1.
+# Đơn chưa giao thì không hoàn tất được (CR7).
 order complete 3
 order show 3
 order show 999
