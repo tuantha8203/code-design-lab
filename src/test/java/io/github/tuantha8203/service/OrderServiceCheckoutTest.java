@@ -2,6 +2,7 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.fake.InMemoryCartRepository;
 import io.github.tuantha8203.fake.InMemoryCouponRepository;
+import io.github.tuantha8203.fake.InMemoryFlashSaleRepository;
 import io.github.tuantha8203.fake.InMemoryOrderRepository;
 import io.github.tuantha8203.fake.InMemoryProductRepository;
 import io.github.tuantha8203.fake.RecordingPaymentGateway;
@@ -48,7 +49,7 @@ class OrderServiceCheckoutTest {
     private final OrderEvents events = new OrderEvents(List.of(published::add));
     private final PricingService pricing = new PricingService(new InMemoryCouponRepository(), orders, CLOCK);
     private final CheckoutRules rules = new CheckoutRules(List.of(new CartNotEmptyRule(), new InStockRule(products)), List.of());
-    private final OrderService orderService = new OrderService(orders, carts, products, rules, pricing, payment, events, CLOCK);
+    private final OrderService orderService = new OrderService(orders, carts, products, new CartLines(products, new InMemoryFlashSaleRepository(), CLOCK), rules, pricing, payment, events, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -103,7 +104,7 @@ class OrderServiceCheckoutTest {
         };
 
         for (CheckoutRules blocking : List.of(new CheckoutRules(List.of(blockBefore), List.of()), new CheckoutRules(List.of(), List.of(blockAfter)))) {
-            OrderService blocked = new OrderService(orders, carts, products, blocking, pricing, payment, events, CLOCK);
+            OrderService blocked = new OrderService(orders, carts, products, new CartLines(products, new InMemoryFlashSaleRepository(), CLOCK), blocking, pricing, payment, events, CLOCK);
             assertThrows(ShopException.class, () -> blocked.checkout("alice", List.of()));
         }
 

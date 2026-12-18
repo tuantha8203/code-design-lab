@@ -2,6 +2,7 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.fake.InMemoryCartRepository;
 import io.github.tuantha8203.fake.InMemoryCouponRepository;
+import io.github.tuantha8203.fake.InMemoryFlashSaleRepository;
 import io.github.tuantha8203.fake.InMemoryOrderRepository;
 import io.github.tuantha8203.fake.InMemoryProductRepository;
 import io.github.tuantha8203.fake.RecordingPaymentGateway;
@@ -44,7 +45,7 @@ class OrderServiceCancelTest {
     private final PaymentService payment = new PaymentService(List.of(new RecordingPaymentGateway("test")), List.of(refund));
     private final List<OrderEvent> published = new ArrayList<>();
     private final OrderEvents events = new OrderEvents(List.of(published::add));
-    private final OrderService orderService = new OrderService(orders, carts, products, new CheckoutRules(List.of(), List.of()),
+    private final OrderService orderService = new OrderService(orders, carts, products, new CartLines(products, new InMemoryFlashSaleRepository(), Clock.systemUTC()), new CheckoutRules(List.of(), List.of()),
             new PricingService(new InMemoryCouponRepository(), orders, Clock.systemUTC()), payment, events, Clock.systemUTC());
 
     @BeforeEach

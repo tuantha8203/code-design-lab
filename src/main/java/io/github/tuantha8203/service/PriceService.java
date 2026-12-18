@@ -2,6 +2,7 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
+import io.github.tuantha8203.model.PriceCut;
 import io.github.tuantha8203.model.ShopException;
 import io.github.tuantha8203.repository.ProductRepository;
 
@@ -11,9 +12,6 @@ import java.util.Map;
 
 // Đổi giá sản phẩm, có hoàn tác. Đơn đã đặt giữ giá lúc đặt
 public class PriceService {
-
-    private static final int MIN_PERCENT = 1;
-    private static final int MAX_PERCENT = 90;
 
     private final ProductRepository productRepository;
     private final UndoHistory history;
@@ -43,12 +41,10 @@ public class PriceService {
     }
 
     private int discountEach(int percent, List<String> skus) {
-        if (percent < MIN_PERCENT || percent > MAX_PERCENT) {
-            throw new ShopException(ErrorCode.INVALID_PERCENT);
-        }
+        PriceCut cut = new PriceCut(percent);
         Map<String, Money> before = currentPrices(skus);
         Map<String, Money> after = new LinkedHashMap<>();
-        before.forEach((sku, price) -> after.put(sku, price.percent(100 - percent)));
+        before.forEach((sku, price) -> after.put(sku, cut.applyTo(price)));
         change("discount " + percent + "% " + before.size() + " products", before, after);
         return before.size();
     }

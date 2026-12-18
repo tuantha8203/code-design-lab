@@ -3,7 +3,6 @@ package io.github.tuantha8203.service;
 import io.github.tuantha8203.model.CartItem;
 import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.ErrorCode;
-import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.PricingInput;
 import io.github.tuantha8203.model.Product;
@@ -13,18 +12,19 @@ import io.github.tuantha8203.model.ShippingMethod;
 import io.github.tuantha8203.repository.CartRepository;
 import io.github.tuantha8203.repository.ProductRepository;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public class CartService {
 
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
+    private final CartLines cartLines;
     private final PricingService pricingService;
 
-    public CartService(CartRepository cartRepository, ProductRepository productRepository, PricingService pricingService) {
+    public CartService(CartRepository cartRepository, ProductRepository productRepository, CartLines cartLines, PricingService pricingService) {
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
+        this.cartLines = cartLines;
         this.pricingService = pricingService;
     }
 
@@ -51,12 +51,7 @@ public class CartService {
         if (items.isEmpty()) {
             throw new ShopException(ErrorCode.CART_EMPTY);
         }
-        List<OrderLine> lines = new ArrayList<>();
-        for (CartItem item : items) {
-            Product product = findProduct(item.sku());
-            lines.add(new OrderLine(item.sku(), item.quantity(), product.getPrice()));
-        }
-        return pricingService.price(customer, new PricingInput(lines, cartRepository.findShippingMethod(customer)), couponCodes).price();
+        return pricingService.price(customer, new PricingInput(cartLines.of(items), cartRepository.findShippingMethod(customer)), couponCodes).price();
     }
 
     private Product findProduct(String sku) {

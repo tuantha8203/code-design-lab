@@ -10,7 +10,6 @@ import io.github.tuantha8203.service.checkout.PricedCheckout;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 
 public class OrderService {
@@ -18,16 +17,18 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
+    private final CartLines cartLines;
     private final CheckoutRules checkoutRules;
     private final PricingService pricingService;
     private final PaymentService paymentService;
     private final OrderEvents events;
     private final Clock clock;
 
-    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, CheckoutRules checkoutRules, PricingService pricingService, PaymentService paymentService, OrderEvents events, Clock clock) {
+    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, CartLines cartLines, CheckoutRules checkoutRules, PricingService pricingService, PaymentService paymentService, OrderEvents events, Clock clock) {
         this.orderRepository = orderRepository;
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
+        this.cartLines = cartLines;
         this.checkoutRules = checkoutRules;
         this.pricingService = pricingService;
         this.paymentService = paymentService;
@@ -40,11 +41,7 @@ public class OrderService {
         List<CartItem> items = cartRepository.findByCustomer(customer);
         checkoutRules.check(new CheckoutRequest(customer, items));
 
-        List<OrderLine> lines = new ArrayList<>();
-        for (CartItem item : items) {
-            Product product = findProduct(item.sku());
-            lines.add(new OrderLine(item.sku(), item.quantity(), product.getPrice()));
-        }
+        List<OrderLine> lines = cartLines.of(items);
 
         // 3. kiểm tra mã và tính tiền
         ShippingMethod shippingMethod = cartRepository.findShippingMethod(customer);
@@ -107,9 +104,5 @@ public class OrderService {
 
     public Order getOrder(long id) {
         return orderRepository.findById(id).orElseThrow(() -> new ShopException(ErrorCode.ORDER_NOT_FOUND));
-    }
-
-    private Product findProduct(String sku) {
-        return productRepository.findBySku(sku).orElseThrow(() -> new ShopException(ErrorCode.PRODUCT_NOT_FOUND));
     }
 }

@@ -283,4 +283,15 @@ class ApiE2ETest {
         assertEquals(1, sold);
         assertEquals("LAST Ao-cuoi 100000 0", cli("product show LAST"));
     }
+
+    // ===== FLASH SALE (CR14) =====
+
+    @Test
+    void flashPriceInApi() throws Exception {
+        cli("flash add 30 2000-01-01T00:00 2099-12-31T00:00 SKU1");
+        cli("cart add alice SKU1 2");
+        assertEquals("200 {\"subtotal\":210000,\"discount\":0,\"shipping\":30000,\"total\":240000}", call("GET", "/carts/alice", null));
+        assertEquals("200 {\"sku\":\"SKU1\",\"name\":\"Ao-thun\",\"price\":150000,\"stock\":10}", call("GET", "/products/SKU1", null));
+        assertEquals("201 {\"orderId\":1,\"total\":240000}", call("POST", "/carts/alice/checkout", "{}"));
+    }
 }

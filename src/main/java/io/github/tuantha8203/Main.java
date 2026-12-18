@@ -66,7 +66,10 @@ public class Main {
         PriceService priceService = new PriceService(productRepository, undoHistory);
         ProductService productService = new ProductService(productRepository);
         PricingService pricingService = new PricingService(couponRepository, orderRepository, clock);
-        CartService cartService = new CartService(cartRepository, productRepository, pricingService);
+        FlashSaleRepository flashSaleRepository = new JdbcFlashSaleRepository(database);
+        FlashSaleService flashSaleService = new FlashSaleService(flashSaleRepository, productRepository);
+        CartLines cartLines = new CartLines(productRepository, flashSaleRepository, clock);
+        CartService cartService = new CartService(cartRepository, productRepository, cartLines, pricingService);
         CouponService couponService = new CouponService(couponRepository);
         // Thứ tự trong danh sách là thứ tự báo lỗi cho khách
         CheckoutRules checkoutRules = new CheckoutRules(
@@ -76,7 +79,7 @@ public class Main {
                         new QuantityLimitRule(productRepository),
                         new InStockRule(productRepository)),
                 List.of(new FirstOrderLimitRule(orderRepository::countByCustomer)));
-        OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, checkoutRules, pricingService, paymentService, orderEvents, clock);
+        OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, cartLines, checkoutRules, pricingService, paymentService, orderEvents, clock);
         ReportService reportService = new ReportService(orderRepository);
         ExportService exportService = new ExportService(orderRepository, Map.of("csv", new CsvExporter(), "json", new JsonExporter()));
 
@@ -87,6 +90,7 @@ public class Main {
         this.controller = new ShopController(Map.ofEntries(
                 Map.entry("product", new ProductCommands(productService)),
                 Map.entry("price", new PriceCommands(priceService, undoHistory)),
+                Map.entry("flash", new FlashCommands(flashSaleService)),
                 Map.entry("cart", new CartCommands(cartService)),
                 Map.entry("coupon", new CouponCommands(couponService)),
                 Map.entry("checkout", orderCommands),

@@ -37,6 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * price set <sku> <giá>                                              OK price <sku> <giá>   (giá phải > 0, không thì INVALID_PRICE)
  * price discount <%> <sku...|all>                                    OK price discount <%>% <n> products   (% từ 1 tới 90, không thì INVALID_PERCENT)
  * price undo | price redo                                            OK undo|redo <set <sku> <giá>|discount <%>% <n> products>, hoặc NOTHING_TO_UNDO|REDO
+ * flash add <%> <từ> <đến> <sku...|all>                              OK flash <%>% <n> products <từ> <đến>   (giờ dạng 2026-12-20T20:00, không tính lúc <đến>;
+ *                                                                    luật ở docs/cr/14-CR14-flash-sale.md; <đến> không sau <từ> thì INVALID_TIME_RANGE)
  * report revenue <yyyy-MM-dd>                                        revenue <ngày> orders=<số đơn> total=<tổng>
  * report top-products <n>                                            mỗi dòng: <sku> qty=<số lượng>
  * report discounts                                                   mỗi dòng: <mã> uses=<lượt> discount=<tổng giảm>
@@ -1573,6 +1575,141 @@ class MainE2ETest {
             assertEquals("ERROR INTERNAL_ERROR", run("price discount 10 SKU1 SKU2"));
             assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
             assertEquals("ERROR NOTHING_TO_UNDO", run("price undo"));
+        }
+    }
+
+    @Nested
+    @DisplayName("CR14: flash sale theo khung giờ")
+    class Cr14FlashSale {
+
+        // Khung giờ rất rộng hoặc đã qua hẳn, để không phụ thuộc vào giờ chạy test. Mốc chính xác thì xem FlashSaleTest
+        private static final String NOW = "2000-01-01T00:00 2099-12-31T00:00";
+        private static final String ENDED = "2000-01-01T20:00 2000-01-01T22:00";
+        private static final String LATER = "2099-12-30T20:00 2099-12-30T22:00";
+
+        @Test
+        void flashPriceInCartAndCheckout() {
+            assertEquals("OK flash 30% 1 products " + NOW, run("flash add 30 " + NOW + " SKU1"));
+            run("cart add alice SKU1 2");
+            assertEquals(breakdown(210000, 0, 30000, 240000), run("cart show alice"));
+            assertEquals("OK order 1 total=240000", run("checkout alice"));
+        }
+
+        @Test
+        void flashNotStartedOrEnded() {
+            run("flash add 30 " + ENDED + " SKU1");
+            run("flash add 30 " + LATER + " SKU1");
+            run("cart add alice SKU1 2");
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+        }
+
+        @Test
+        void flashOnlyForChosenSkus() {
+            run("flash add 30 " + NOW + " SKU1");
+            run("cart add alice SKU2 1");
+            assertEquals(breakdown(400000, 0, 30000, 430000), run("cart show alice"));
+        }
+
+        @Test
+        void flashAll() {
+            assertEquals("OK flash 50% 2 products " + NOW, run("flash add 50 " + NOW + " all"));
+            run("cart add alice SKU1 1");
+            run("cart add alice SKU2 1");
+            assertEquals(breakdown(275000, 0, 30000, 305000), run("cart show alice"));
+        }
+
+        @Test
+        void flashRoundsDownPerItem() {
+            run("product add ODD Le 99999 5");
+            run("flash add 30 " + NOW + " ODD");
+            run("cart add alice ODD 2");
+            assertEquals(breakdown(139998, 0, 30000, 169998), run("cart show alice"));
+        }
+
+        @Test
+        void overlappingFlashTakesTheBiggest() {
+            run("flash add 50 " + NOW + " SKU1");
+            run("flash add 30 " + NOW + " all");
+            run("cart add alice SKU1 1");
+            assertEquals(breakdown(75000, 0, 30000, 105000), run("cart show alice"));
+        }
+
+        @Test
+        void couponOnFlashPrice() {
+            addSale10();
+            run("flash add 30 " + NOW + " SKU1");
+            run("cart add alice SKU1 2");
+            assertEquals(breakdown(210000, 21000, 30000, 219000), run("cart show alice SALE10"));
+        }
+
+        @Test
+        void couponMinOrderOnFlashPrice() {
+            run("coupon add MIN300 PERCENT 10 0 " + FUTURE + " 300000 100");
+            run("flash add 30 " + NOW + " SKU1");
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR COUPON_MIN_ORDER_NOT_MET", run("cart show alice MIN300"));
+        }
+
+        @Test
+        void buyTwoGetOneOnFlashPrice() {
+            run("coupon add B2G1 BUY2GET1 0 0 " + FUTURE + " 0 100");
+            run("flash add 30 " + NOW + " SKU1");
+            run("cart add alice SKU1 3");
+            assertEquals(breakdown(315000, 105000, 30000, 240000), run("cart show alice B2G1"));
+        }
+
+        @Test
+        void orderKeepsFlashPrice() {
+            run("flash add 30 " + NOW + " SKU1");
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            assertTrue(run("report export json").contains("\"unitPrice\":105000"));
+            run("order cancel 1");
+            assertTrue(run("log show").contains("REFUND fakepay amount=135000 attempt=1 OK"));
+        }
+
+        @Test
+        void productShowKeepsListPrice() {
+            assertEquals("OK flash 30% 1 products " + NOW, run("flash add 30 " + NOW + " SKU1"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+        }
+
+        @Test
+        void flashFollowsPriceChanges() {
+            run("flash add 30 " + NOW + " SKU1");
+            run("cart add alice SKU1 1");
+            run("price set SKU1 100000");
+            assertEquals(breakdown(70000, 0, 30000, 100000), run("cart show alice"));
+            run("price undo");
+            assertEquals(breakdown(105000, 0, 30000, 135000), run("cart show alice"));
+            assertEquals("SKU1 Ao-thun 150000 10", run("product show SKU1"));
+        }
+
+        @Test
+        void flashIsAllOrNothing() {
+            assertEquals("ERROR PRODUCT_NOT_FOUND", run("flash add 30 " + NOW + " SKU1 NOPE"));
+            run("cart add alice SKU1 1");
+            assertEquals(breakdown(150000, 0, 30000, 180000), run("cart show alice"));
+        }
+
+        @Test
+        void flashInvalidPercent() {
+            assertEquals("ERROR INVALID_PERCENT", run("flash add 0 " + NOW + " SKU1"));
+            assertEquals("ERROR INVALID_PERCENT", run("flash add 95 " + NOW + " SKU1"));
+        }
+
+        @Test
+        void flashInvalidTimeRange() {
+            assertEquals("ERROR INVALID_TIME_RANGE", run("flash add 30 2026-12-20T22:00 2026-12-20T20:00 SKU1"));
+            assertEquals("ERROR INVALID_TIME_RANGE", run("flash add 30 2026-12-20T20:00 2026-12-20T20:00 SKU1"));
+        }
+
+        @Test
+        void flashSurvivesRestart() {
+            run("flash add 30 " + NOW + " SKU1");
+            run("cart add alice SKU1 1");
+            app = new Main(TEST_DB_URL);
+            assertEquals(breakdown(105000, 0, 30000, 135000), run("cart show alice"));
         }
     }
 }
