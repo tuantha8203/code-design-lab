@@ -2,10 +2,8 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.fake.InMemoryCouponRepository;
 import io.github.tuantha8203.fake.InMemoryOrderRepository;
-import io.github.tuantha8203.model.Coupon;
 import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.Money;
-import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.Quantity;
@@ -17,6 +15,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 
+import static io.github.tuantha8203.builder.CouponBuilder.aCoupon;
+import static io.github.tuantha8203.builder.OrderBuilder.anOrder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -25,7 +25,7 @@ class PricingServiceTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 6, 15);
     private static final Clock CLOCK = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
-    private static final CouponCode CODE = new CouponCode("MA");
+    private static final CouponCode SALE10 = new CouponCode("SALE10");
 
     // 2 x 150.000 = 300.000
     private static final List<OrderLine> TWO_SHIRTS = List.of(new OrderLine("SKU1", new Quantity(2), new Money(150000)));
@@ -34,16 +34,8 @@ class PricingServiceTest {
     private final InMemoryOrderRepository orders = new InMemoryOrderRepository();
     private final PricingService pricing = new PricingService(coupons, orders, CLOCK);
 
-    private void coupon(String type, long value, long maxDiscount, LocalDate expiresOn, long minOrder, int maxUses) {
-        coupons.insert(new Coupon(CODE, type, value, new Money(maxDiscount), expiresOn, new Money(minOrder), maxUses));
-    }
-
-    private void orderUsingCouponBy(String customer) {
-        orders.insert(new Order(0, customer, "PAID", CODE, new Money(300000), new Money(0), new Money(30000), new Money(330000), TODAY, List.of()));
-    }
-
     private long discount() {
-        return pricing.price("alice", TWO_SHIRTS, CODE).discount().amount();
+        return pricing.price("alice", TWO_SHIRTS, SALE10).discount().amount();
     }
 
     private void assertRejected(String errorCode) {
@@ -62,21 +54,21 @@ class PricingServiceTest {
     @Test
     @DisplayName("PERCENT chưa chạm trần")
     void percentCoupon() {
-        coupon("PERCENT", 10, 50000, TODAY, 0, 100);
+        coupons.insert(aCoupon().percent(10).maxDiscount(50000).build());
         assertEquals(30000, discount());
     }
 
     @Test
     @DisplayName("PERCENT chạm trần")
     void percentCouponCapped() {
-        coupon("PERCENT", 20, 50000, TODAY, 0, 100);
+        coupons.insert(aCoupon().percent(20).maxDiscount(50000).build());
         assertEquals(50000, discount());
     }
 
     @Test
     @DisplayName("FIXED không giảm quá tiền hàng")
     void fixedCouponLargerThanSubtotal() {
-        coupon("FIXED", 500000, 0, TODAY, 0, 100);
+        coupons.insert(aCoupon().fixed(500000).build());
         assertEquals(300000, discount());
     }
 
@@ -89,43 +81,43 @@ class PricingServiceTest {
     @Test
     @DisplayName("Mã hết hạn hôm qua")
     void couponExpiredYesterday() {
-        coupon("PERCENT", 10, 0, TODAY.minusDays(1), 0, 100);
+        coupons.insert(aCoupon().expiringOn(TODAY.minusDays(1)).build());
         assertRejected("COUPON_EXPIRED");
     }
 
     @Test
     @DisplayName("Mã hết hạn hôm nay vẫn dùng được")
     void couponExpiringTodayIsValid() {
-        coupon("PERCENT", 10, 0, TODAY, 0, 100);
+        coupons.insert(aCoupon().percent(10).expiringOn(TODAY).build());
         assertEquals(30000, discount());
     }
 
     @Test
     @DisplayName("Đơn tối thiểu: vừa đủ thì được, thiếu 1 đồng thì không")
     void minOrder() {
-        coupon("PERCENT", 10, 0, TODAY, 300000, 100);
+        coupons.insert(aCoupon().percent(10).minOrder(300000).build());
         assertEquals(30000, discount());
 
-        coupon("PERCENT", 10, 0, TODAY, 300001, 100);
+        coupons.insert(aCoupon().percent(10).minOrder(300001).build());
         assertRejected("COUPON_MIN_ORDER_NOT_MET");
     }
 
     @Test
     @DisplayName("Khách đã dùng mã thì bị chặn, khách khác dùng thì không sao")
     void alreadyUsed() {
-        coupon("PERCENT", 10, 0, TODAY, 0, 100);
-        orderUsingCouponBy("bob");
+        coupons.insert(aCoupon().percent(10).build());
+        orders.insert(anOrder().by("bob").withCoupon(SALE10).build());
         assertEquals(30000, discount());
 
-        orderUsingCouponBy("alice");
+        orders.insert(anOrder().by("alice").withCoupon(SALE10).build());
         assertRejected("COUPON_ALREADY_USED");
     }
 
     @Test
     @DisplayName("Mã hết lượt")
     void usageLimitReached() {
-        coupon("PERCENT", 10, 0, TODAY, 0, 1);
-        orderUsingCouponBy("bob");
+        coupons.insert(aCoupon().maxUses(1).build());
+        orders.insert(anOrder().by("bob").withCoupon(SALE10).build());
         assertRejected("COUPON_USAGE_LIMIT_REACHED");
     }
 }
