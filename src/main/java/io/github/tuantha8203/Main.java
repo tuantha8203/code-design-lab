@@ -16,6 +16,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -76,8 +77,9 @@ public class Main {
                 List.of(new FirstOrderLimitRule(orderRepository)));
         OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, checkoutRules, pricingService, paymentService, orderEvents, clock);
         ReportService reportService = new ReportService(orderRepository);
+        ExportService exportService = new ExportService(orderRepository, Map.of("csv", new CsvExporter(), "json", new JsonExporter()));
 
-        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, paymentSimulator, smsSimulator, customerService, shopStatus, callLog, productQueryStats);
+        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, exportService, paymentService, paymentSimulator, smsSimulator, customerService, shopStatus, callLog, productQueryStats);
         this.apiController = new ApiController(productService, cartService, orderService, lock);
     }
 

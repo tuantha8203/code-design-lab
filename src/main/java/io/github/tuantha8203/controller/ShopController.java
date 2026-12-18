@@ -19,12 +19,14 @@ import java.util.List;
 public class ShopController {
 
     private static final System.Logger LOG = System.getLogger(ShopController.class.getName());
+    private static final String UNKNOWN_COMMAND = "ERROR UNKNOWN_COMMAND";
 
     private final ProductService productService;
     private final CartService cartService;
     private final CouponService couponService;
     private final OrderService orderService;
     private final ReportService reportService;
+    private final ExportService exportService;
     private final PaymentService paymentService;
     private final PaymentSimulator paymentSimulator;
     private final SmsSimulator smsSimulator;
@@ -33,12 +35,13 @@ public class ShopController {
     private final CallLog callLog;
     private final ProductQueryStats productQueryStats;
 
-    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, PaymentSimulator paymentSimulator, SmsSimulator smsSimulator, CustomerService customerService, ShopStatus shopStatus, CallLog callLog, ProductQueryStats productQueryStats) {
+    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, ExportService exportService, PaymentService paymentService, PaymentSimulator paymentSimulator, SmsSimulator smsSimulator, CustomerService customerService, ShopStatus shopStatus, CallLog callLog, ProductQueryStats productQueryStats) {
         this.productService = productService;
         this.cartService = cartService;
         this.couponService = couponService;
         this.orderService = orderService;
         this.reportService = reportService;
+        this.exportService = exportService;
         this.paymentService = paymentService;
         this.paymentSimulator = paymentSimulator;
         this.smsSimulator = smsSimulator;
@@ -223,10 +226,10 @@ public class ShopController {
         if (parts[0].equals("report") && parts[1].equals("discounts")) {
             return reportService.discounts();
         }
-        if (parts[0].equals("report") && parts[1].equals("export") && parts[2].equals("csv")) {
-            return reportService.exportCsv();
+        if (parts[0].equals("report") && parts[1].equals("export")) {
+            return exportService.export(parts[2]).orElse(UNKNOWN_COMMAND);
         }
-        return "ERROR UNKNOWN_COMMAND";
+        return UNKNOWN_COMMAND;
     }
 
     // Mọi phần từ vị trí start trở đi là mã giảm giá
