@@ -340,3 +340,5 @@ lại khi thanh toán, và cache. Vì vậy đừng so trực tiếp số dòng.
 | Thêm kênh mới cần log + retry tốn bao nhiêu chỗ | Viết lại vòng retry, `MAX_ATTEMPTS`, chế độ `down`, `setDown`, dòng log trong class mới; sửa `Main` và `ShopController` | Cổng thanh toán: bọc thêm ở `Main`. SMS: vẫn phải viết lớp thử lại cho `Notifier` |
 | Đọc `products` khi 2 `cart add`, `cart show`, `checkout` | 8 → 2                                                                                                          | 10 → 2 (nhiều hơn 8 vì có thêm luật của CR11)                                    |
 | Bug / rủi ro                                    | 0 bug; retry và log lặp ở 2–3 class                                                                                     | 0 bug; thứ tự bọc sai thì compiler không báo, chỉ test bắt được                  |
+
+Log và thử lại SMS đã được làm bù ở plan P11: thêm `RetryingNotifier`, dùng lại `LoggingNotifier` và hàm `Retry`.

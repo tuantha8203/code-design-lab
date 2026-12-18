@@ -205,11 +205,17 @@ Date:   Thu Dec 17 13:48:14 2026 +0700
 
 ## Sau refactor
 
-| Chỉ số                             | Bản thô                                                                                                                                                                         | Sau refactor |
-|------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------|
-| Số file                            | 9                                                                                                                                                                               |              |
-| Số dòng                            | +203 -9 (code cũ +39 -9)                                                                                                                                                        |              |
-| Số chỗ phải sửa                    | 16                                                                                                                                                                              |              |
-| Có phải sửa `checkout` không       | Có                                                                                                                                                                              |              |
-| Thêm kênh thứ tư tốn bao nhiêu chỗ | 6: 1 file mới, `OrderService` 3 (field, constructor, khối `try / catch`), `Main` 2 (tạo object, truyền vào `OrderService`); thêm 4 chỗ nếu cần lệnh cấu hình ở `ShopController` |              |
-| Bug / rủi ro                       | 0 bug; đơn và điểm không cùng transaction                                                                                                                                       |              |
+Làm lại ở plan P11, sau CR7 và CR8, nên lần này làm luôn trừ điểm và báo SMS khi hủy đơn, log và thử lại SMS. **Phạm vi rộng hơn bản
+thô**, đừng so trực tiếp số dòng. Số liệu tính sau bước dọn đường (`OrderEvents`, email thành người nghe).
+
+| Chỉ số                             | Bản thô                                                                            | Sau refactor                                                                            |
+|------------------------------------|------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| Số file                            | 9                                                                                  | 15: 8 code cũ + 4 class mới + 1 migration + 2 test                                      |
+| Số dòng                            | +203 -9 (code cũ +39 -9)                                                           | +302 -16 (code cũ +63 -11)                                                              |
+| Số chỗ phải sửa                    | 16 (12 đoạn `git diff -U0`)                                                        | 16 đoạn `git diff -U0`                                                                  |
+| Có phải sửa `checkout` không       | Có                                                                                 | Không, cả `cancelOrder` cũng không                                                      |
+| Thêm kênh thứ tư tốn bao nhiêu chỗ | 6: 1 file mới, `OrderService` 3, `Main` 2; thêm 4 chỗ nếu cần lệnh cấu hình        | 2: 1 class `Notifier` mới và 1 phần tử trong `Main`; vẫn thêm 4 chỗ nếu cần lệnh cấu hình |
+| Cộng điểm bị lỗi                   | `checkout` báo lỗi dù tiền đã trừ                                                  | Đơn vẫn `OK`, lỗi ghi log mức `ERROR` kèm mã đơn                                        |
+| Bug / rủi ro                       | 0 bug; đơn và điểm không cùng transaction                                          | 1 bug do test bắt được; đơn và điểm vẫn không cùng transaction                          |
+
+Bug: sự kiện `OrderCancelled` lúc đầu mang theo đơn vẫn ghi `PAID`, vì `cancelOrder` phát đi đơn đọc từ trước khi đổi trạng thái.

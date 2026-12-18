@@ -319,3 +319,5 @@ thanh toán, `Refundable`) là phần việc không nhỏ và **không** nằm t
 Golden master đổi hai dòng có chủ ý: hoàn tất đơn 3 khi chưa giao giờ báo `INVALID_STATUS`.
 
 Thêm so với yêu cầu: đơn đã hủy không tính là đơn đầu tiên trong luật `FIRST_ORDER_LIMIT` của CR11.
+
+Điểm thưởng và SMS khi hủy đơn đã được làm bù ở plan P11, không phải sửa `cancelOrder`.
