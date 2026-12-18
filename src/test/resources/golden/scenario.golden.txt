@@ -170,10 +170,7 @@ OK order 7 total=45000
 OK cart an SKU-TAT 1
 
 > cart show an GIAM10
-subtotal=35000
-discount=3500
-shipping=30000
-total=61500
+ERROR COUPON_ALREADY_USED
 
 > checkout an GIAM10
 ERROR COUPON_ALREADY_USED
@@ -198,10 +195,7 @@ OK order 9 total=96500
 OK cart chi SKU-NON 1
 
 > cart show chi MOTLUOT
-subtotal=99999
-discount=4999
-shipping=30000
-total=125000
+ERROR COUPON_USAGE_LIMIT_REACHED
 
 > checkout chi MOTLUOT
 ERROR COUPON_USAGE_LIMIT_REACHED

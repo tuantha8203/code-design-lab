@@ -21,9 +21,10 @@ public class Main {
         PaymentService paymentService = new PaymentService();
         EmailService emailService = new EmailService();
         ProductService productService = new ProductService(productRepository);
-        CartService cartService = new CartService(cartRepository, productRepository, couponRepository);
+        PricingService pricingService = new PricingService(couponRepository, orderRepository);
+        CartService cartService = new CartService(cartRepository, productRepository, pricingService);
         CouponService couponService = new CouponService(couponRepository);
-        OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, couponRepository, paymentService, emailService);
+        OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, pricingService, paymentService, emailService);
         ReportService reportService = new ReportService(orderRepository);
 
         this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService);

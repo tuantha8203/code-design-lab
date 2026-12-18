@@ -1,29 +1,27 @@
 package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.model.CartItem;
-import io.github.tuantha8203.model.Coupon;
 import io.github.tuantha8203.model.CouponCode;
-import io.github.tuantha8203.model.Money;
+import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.repository.CartRepository;
-import io.github.tuantha8203.repository.CouponRepository;
 import io.github.tuantha8203.repository.ProductRepository;
 
-import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 public class CartService {
 
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
-    private final CouponRepository couponRepository;
+    private final PricingService pricingService;
 
-    public CartService(CartRepository cartRepository, ProductRepository productRepository, CouponRepository couponRepository) {
+    public CartService(CartRepository cartRepository, ProductRepository productRepository, PricingService pricingService) {
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
-        this.couponRepository = couponRepository;
+        this.pricingService = pricingService;
     }
 
     public void addToCart(String customer, String sku, Quantity quantity) {
@@ -48,38 +46,11 @@ public class CartService {
         if (items.isEmpty()) {
             throw new RuntimeException("CART_EMPTY");
         }
-        Money subtotal = new Money(0);
+        List<OrderLine> lines = new ArrayList<>();
         for (CartItem item : items) {
             Product product = productRepository.findBySku(item.sku());
-            subtotal = subtotal.plus(product.getPrice().times(item.quantity().value()));
+            lines.add(new OrderLine(item.sku(), item.quantity(), product.getPrice()));
         }
-        Money discount = new Money(0);
-        if (couponCode != null) {
-            Coupon coupon = couponRepository.findByCode(couponCode);
-            if (coupon == null) {
-                throw new RuntimeException("COUPON_NOT_FOUND");
-            }
-            if (LocalDate.now().isAfter(coupon.getExpiresOn())) {
-                throw new RuntimeException("COUPON_EXPIRED");
-            }
-            if (subtotal.isLessThan(coupon.getMinOrder())) {
-                throw new RuntimeException("COUPON_MIN_ORDER_NOT_MET");
-            }
-            if (coupon.getType().equals("PERCENT")) {
-                // discount chính là số tiền được giảm
-                discount = subtotal.percent(coupon.getValue());
-                // Có maxDiscount thì không giảm quá maxDiscount (0 nghĩa là không giới hạn)
-                if (coupon.getMaxDiscount().amount() > 0) {
-                    discount = discount.min(coupon.getMaxDiscount());
-                }
-            } else if (coupon.getType().equals("FIXED")) {
-                // Không giảm quá tạm tính
-                discount = new Money(coupon.getValue()).min(subtotal);
-            }
-        }
-        Money shipping = new Money(30000);
-        return new PriceBreakdown(subtotal, discount, shipping);
+        return pricingService.price(customer, lines, couponCode);
     }
-
-
 }

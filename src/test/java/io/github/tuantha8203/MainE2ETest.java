@@ -327,6 +327,48 @@ class MainE2ETest {
     }
 
     @Nested
+    @DisplayName("CR2: cart show và checkout cùng luật áp mã")
+    class Cr2CartShowMatchesCheckout {
+
+        @Test
+        void cartShowCouponAlreadyUsed() {
+            addSale10();
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 1 total=165000", run("checkout alice SALE10"));
+            run("cart add alice SKU1 2");
+            assertEquals("ERROR COUPON_ALREADY_USED", run("cart show alice SALE10"));
+            assertEquals("ERROR COUPON_ALREADY_USED", run("checkout alice SALE10"));
+        }
+
+        @Test
+        void cartShowCouponUsageLimitReached() {
+            run("coupon add ONCE PERCENT 10 0 " + FUTURE + " 0 1");
+            run("cart add alice SKU1 1");
+            run("checkout alice ONCE");
+            run("cart add bob SKU1 1");
+            assertEquals("ERROR COUPON_USAGE_LIMIT_REACHED", run("cart show bob ONCE"));
+        }
+
+        @Test
+        void minOrderCheckedBeforeAlreadyUsed() {
+            run("coupon add VIP PERCENT 10 0 " + FUTURE + " 500000 100");
+            run("cart add alice SKU2 2");
+            assertEquals("OK order 1 total=750000", run("checkout alice VIP"));
+            run("cart add alice SKU1 1");
+            assertEquals("ERROR COUPON_MIN_ORDER_NOT_MET", run("cart show alice VIP"));
+        }
+
+        @Test
+        void otherCustomerCanStillUseCoupon() {
+            addSale10();
+            run("cart add alice SKU1 1");
+            run("checkout alice SALE10");
+            run("cart add bob SKU1 2");
+            assertEquals(breakdown(300000, 30000, 30000, 300000), run("cart show bob SALE10"));
+        }
+    }
+
+    @Nested
     @DisplayName("Trạng thái đơn hàng")
     class Orders {
 

@@ -2,7 +2,6 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.model.*;
 import io.github.tuantha8203.repository.CartRepository;
-import io.github.tuantha8203.repository.CouponRepository;
 import io.github.tuantha8203.repository.OrderRepository;
 import io.github.tuantha8203.repository.ProductRepository;
 
@@ -15,15 +14,15 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
-    private final CouponRepository couponRepository;
+    private final PricingService pricingService;
     private final PaymentService paymentService;
     private final EmailService emailService;
 
-    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, CouponRepository couponRepository, PaymentService paymentService, EmailService emailService) {
+    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, PricingService pricingService, PaymentService paymentService, EmailService emailService) {
         this.orderRepository = orderRepository;
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
-        this.couponRepository = couponRepository;
+        this.pricingService = pricingService;
         this.paymentService = paymentService;
         this.emailService = emailService;
     }
@@ -35,57 +34,25 @@ public class OrderService {
             throw new RuntimeException("CART_EMPTY");
         }
 
-        Money subtotal = new Money(0);
         List<OrderLine> lines = new ArrayList<>();
         for (CartItem item : items) {
             Product product = productRepository.findBySku(item.sku());
             if (product.getStock() < item.quantity().value()) {
                 throw new RuntimeException("OUT_OF_STOCK");
             }
-            subtotal = subtotal.plus(product.getPrice().times(item.quantity().value()));
             lines.add(new OrderLine(item.sku(), item.quantity(), product.getPrice()));
         }
 
-        // 3. kiểm tra mã và tính discount
-        Money discount = new Money(0);
-        if (couponCode != null) {
-            Coupon coupon = couponRepository.findByCode(couponCode);
-            if (coupon == null) {
-                throw new RuntimeException("COUPON_NOT_FOUND");
-            }
-            if (LocalDate.now().isAfter(coupon.getExpiresOn())) {
-                throw new RuntimeException("COUPON_EXPIRED");
-            }
-            if (subtotal.isLessThan(coupon.getMinOrder())) {
-                throw new RuntimeException("COUPON_MIN_ORDER_NOT_MET");
-            }
-            if (orderRepository.countByCustomerAndCoupon(customer, couponCode) > 0) {
-                throw new RuntimeException("COUPON_ALREADY_USED");
-            }
-            if (orderRepository.countByCoupon(couponCode) >= coupon.getMaxUses()) {
-                throw new RuntimeException("COUPON_USAGE_LIMIT_REACHED");
-            }
-            if (coupon.getType().equals("PERCENT")) {
-                discount = subtotal.percent(coupon.getValue());
-                if (coupon.getMaxDiscount().amount() > 0) {
-                    discount = discount.min(coupon.getMaxDiscount());
-                }
-            } else if (coupon.getType().equals("FIXED")) {
-                // Không giảm quá tạm tính
-                discount = new Money(coupon.getValue()).min(subtotal);
-            }
-        }
-
-        Money shipping = new Money(30000);
-        Money total = subtotal.minus(discount).plus(shipping);
+        // 3. kiểm tra mã và tính tiền
+        PriceBreakdown price = pricingService.price(customer, lines, couponCode);
 
         // 4. thanh toán
-        if (!paymentService.pay(total)) {
+        if (!paymentService.pay(price.total())) {
             throw new RuntimeException("PAYMENT_FAILED");
         }
 
         // 5. lưu đơn
-        Order order = new Order(0, customer, "PAID", couponCode, subtotal, discount, shipping, total, LocalDate.now(), lines);
+        Order order = new Order(0, customer, "PAID", couponCode, price.subtotal(), price.discount(), price.shipping(), price.total(), LocalDate.now(), lines);
         Order savedOrder = order.withId(orderRepository.insert(order));
 
         // 6. lưu dòng hàng, trừ kho
@@ -96,7 +63,7 @@ public class OrderService {
 
         // 7. xoá giỏ, gửi email
         cartRepository.deleteByCustomer(customer);
-        emailService.sendOrderConfirmation(customer, savedOrder.id(), total);
+        emailService.sendOrderConfirmation(customer, savedOrder.id(), price.total());
 
         return savedOrder;
     }
