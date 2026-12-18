@@ -293,11 +293,19 @@ Commit `e94bb7d` (`cr5: add QuickPay gateway behind PaymentService`). Lệnh: `g
 
 ## Sau refactor
 
-| Chỉ số                             | Bản thô                                              | Sau refactor |
-|------------------------------------|------------------------------------------------------|--------------|
-| Số file                            | 6                                                    |              |
-| Số dòng                            | +144 -1 (code cũ +49 -1)                             |              |
-| Số chỗ phải sửa      | 6                                                    |              |
-| Có phải sửa `checkout` không       | Không                                                |              |
-| Thêm cổng thứ ba tốn bao nhiêu chỗ | 4: nhánh mới trong `pay`, field, constructor, `Main` |              |
-| Bug / rủi ro                       | 0 bug; tên cổng sai lặng lẽ đi qua FakePay           |              |
+Làm lại ở plan P3. Số liệu tính sau bước dọn đường (tách `PaymentGateway`, `FakePayGateway`, `PaymentSimulator`), và không tính
+2 file SDK.
+
+| Chỉ số                             | Bản thô                                              | Sau refactor                                                            |
+|------------------------------------|------------------------------------------------------|-------------------------------------------------------------------------|
+| Số file                            | 4: 3 code + 1 test                                   | 8: 4 code cũ + 1 adapter + 3 test                                       |
+| Dòng đổi trong code cũ             | +49 -1                                               | +26 -3                                                                  |
+| Số đoạn phải sửa trong code cũ     | 6                                                    | 12 (`git diff -U0`)                                                     |
+| Có phải sửa `checkout` không       | Không                                                | Không                                                                   |
+| File biết chi tiết của QuickPay    | `PaymentService`, lẫn với FakePay và luật 0đ         | `QuickPayAdapter`; `Main` chỉ tạo nó                                    |
+| Thêm cổng thứ ba tốn bao nhiêu chỗ | 4: nhánh mới trong `pay`, field, constructor, `Main` | 1 class mới + 1 dòng trong `Main`                                       |
+| Bug / rủi ro                       | 0 bug; tên cổng sai lặng lẽ đi qua FakePay           | 0 bug; tên cổng sai báo `PAYMENT_GATEWAY_NOT_FOUND` (thêm so với yêu cầu) |
+
+Test đầu-cuối không thấy cổng nào thật sự bị gọi, nên `PaymentServiceTest` kiểm tra điều đó bằng cổng giả.
+
+Vẫn còn: `paymentRef` không gắn với đơn và không được lưu, nên chưa đối soát được với QuickPay.
