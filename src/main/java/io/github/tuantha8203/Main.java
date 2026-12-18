@@ -75,7 +75,7 @@ public class Main {
                         new CustomerNotBlockedRule(customerRepository),
                         new QuantityLimitRule(productRepository),
                         new InStockRule(productRepository)),
-                List.of(new FirstOrderLimitRule(orderRepository)));
+                List.of(new FirstOrderLimitRule(orderRepository::countByCustomer)));
         OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, checkoutRules, pricingService, paymentService, orderEvents, clock);
         ReportService reportService = new ReportService(orderRepository);
         ExportService exportService = new ExportService(orderRepository, Map.of("csv", new CsvExporter(), "json", new JsonExporter()));

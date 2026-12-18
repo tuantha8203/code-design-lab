@@ -13,7 +13,6 @@ import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.model.Revenue;
 import io.github.tuantha8203.model.ShippingMethods;
 import io.github.tuantha8203.repository.CouponUsage;
-import io.github.tuantha8203.repository.OrderHistory;
 import io.github.tuantha8203.repository.OrderRepository;
 import io.github.tuantha8203.repository.ReportQueries;
 import io.github.tuantha8203.repository.RepositoryException;
@@ -27,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-public class JdbcOrderRepository implements OrderRepository, CouponUsage, OrderHistory, ReportQueries {
+public class JdbcOrderRepository implements OrderRepository, CouponUsage, ReportQueries {
 
     // Đơn đã hủy thì không tính vào lượt dùng mã, số đơn của khách, và các báo cáo
     private static final String NOT_CANCELLED = "orders.status <> '" + OrderStatus.CANCELLED + "'";
@@ -173,7 +172,6 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, OrderH
         }
     }
 
-    @Override
     public int countByCustomer(String customer) {
         String sql = "SELECT COUNT(*) FROM orders WHERE customer = ? AND " + NOT_CANCELLED;
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
