@@ -249,3 +249,11 @@ Class giả dài hơn bản thô, một phần vì `OrderRepository` có 10 meth
 | Dựng mã hết hạn hôm qua                            | `coupon("PERCENT", 10, 0, TODAY.minusDays(1), 0, 100)` | `aCoupon().expiringOn(TODAY.minusDays(1)).build()` |
 | Số giá trị phải nêu để dựng mã đó                  | 6                                                      | 1                                       |
 | Chỗ trong test gọi `new Coupon(` hoặc `new Order(` (không tính class giả) | 3                               | 2, đều trong builder                    |
+
+**Sau F3** (tách `PriceCalculator` thành hàm thuần):
+
+| Chỉ số                                      | Trước F3 | Sau F3          |
+|---------------------------------------------|----------|-----------------|
+| Số thứ phải làm giả để test phép tính       | 2        | 0               |
+| Unit test cho luật mã và phép tính          | 10       | 30              |
+| Ca "lượt cuối cùng", "thứ tự báo lỗi"       | Chưa có  | Có, 4 test      |
