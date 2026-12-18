@@ -2,6 +2,8 @@ package io.github.tuantha8203.infra;
 
 import io.github.tuantha8203.model.CartItem;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.model.ShippingMethod;
+import io.github.tuantha8203.model.ShippingMethods;
 import io.github.tuantha8203.repository.CartRepository;
 import io.github.tuantha8203.repository.RepositoryException;
 
@@ -70,10 +72,39 @@ public class JdbcCartRepository implements CartRepository {
         }
     }
 
-    // Xóa giỏ hàng của 1 customer sau khi mà nó thanh toán cả giỏ hàng
     @Override
-    public void deleteByCustomer(String customer) {
-        String sql = "DELETE FROM cart_items WHERE customer = ?";
+    public ShippingMethod findShippingMethod(String customer) {
+        String sql = "SELECT shipping_method FROM cart_shipping_methods WHERE customer = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, customer);
+            try (ResultSet row = statement.executeQuery()) {
+                return row.next() ? ShippingMethods.byName(row.getString("shipping_method")) : ShippingMethods.DEFAULT;
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException(e);
+        }
+    }
+
+    @Override
+    public void setShippingMethod(String customer, ShippingMethod method) {
+        String sql = "INSERT INTO cart_shipping_methods (customer, shipping_method) VALUES (?, ?) ON CONFLICT (customer) DO UPDATE SET shipping_method = EXCLUDED.shipping_method";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, customer);
+            statement.setString(2, method.name());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RepositoryException(e);
+        }
+    }
+
+    // Đưa giỏ về như mới sau khi đặt hàng: xóa hết sản phẩm và cách giao đã chọn
+    @Override
+    public void clear(String customer) {
+        deleteRowsOf(customer, "DELETE FROM cart_items WHERE customer = ?");
+        deleteRowsOf(customer, "DELETE FROM cart_shipping_methods WHERE customer = ?");
+    }
+
+    private void deleteRowsOf(String customer, String sql) {
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, customer);
             statement.executeUpdate();

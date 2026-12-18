@@ -7,8 +7,10 @@ import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
+import io.github.tuantha8203.model.PricingInput;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.model.ShopException;
+import io.github.tuantha8203.model.StandardShipping;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +35,7 @@ class PriceCalculatorTest {
     }
 
     private static PriceBreakdown price(List<OrderLine> lines, CouponFacts... coupons) {
-        return PriceCalculator.price(lines, new CouponCombination(List.of(coupons)), TODAY).price();
+        return PriceCalculator.price(new PricingInput(lines, new StandardShipping()), new CouponCombination(List.of(coupons)), TODAY).price();
     }
 
     // Tiền giảm cho giỏ hàng 300.000

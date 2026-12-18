@@ -2,6 +2,7 @@ package io.github.tuantha8203.repository;
 
 import io.github.tuantha8203.model.CartItem;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.model.ShippingMethod;
 
 import java.util.List;
 
@@ -17,8 +18,13 @@ public interface CartRepository {
     // Xóa 1 sản phẩm trong giỏ hàng của customer
     void delete(String customer, String sku);
 
-    // Xóa giỏ hàng của 1 customer sau khi mà nó thanh toán cả giỏ hàng
-    void deleteByCustomer(String customer);
+    // Khách chưa chọn thì trả về cách giao mặc định
+    ShippingMethod findShippingMethod(String customer);
+
+    void setShippingMethod(String customer, ShippingMethod method);
+
+    // Đưa giỏ về như mới sau khi đặt hàng: xóa hết sản phẩm và cách giao đã chọn
+    void clear(String customer);
 
     // Thêm sản phẩm vào giỏ hàng của customer
     void addQuantity(String customer, String sku, Quantity quantity);

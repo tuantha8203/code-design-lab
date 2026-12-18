@@ -53,10 +53,10 @@ public class ReportService {
                     .append(order.id()).append(",")
                     .append(order.createdOn()).append(",")
                     .append(order.customer()).append(",")
-                    .append(order.subtotal().amount()).append(",")
-                    .append(order.discount().amount()).append(",")
-                    .append(order.shipping().amount()).append(",")
-                    .append(order.total().amount());
+                    .append(order.price().subtotal().amount()).append(",")
+                    .append(order.price().discount().amount()).append(",")
+                    .append(order.price().shipping().amount()).append(",")
+                    .append(order.price().total().amount());
         }
         return sb.toString();
     }

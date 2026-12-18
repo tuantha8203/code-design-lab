@@ -2,15 +2,20 @@ package io.github.tuantha8203.fake;
 
 import io.github.tuantha8203.model.CartItem;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.model.ShippingMethod;
+import io.github.tuantha8203.model.ShippingMethods;
 import io.github.tuantha8203.repository.CartRepository;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class InMemoryCartRepository implements CartRepository {
 
     private final List<CartItem> items = new ArrayList<>();
+    private final Map<String, ShippingMethod> shippingMethods = new HashMap<>();
 
     @Override
     public int findQuantity(String customer, String sku) {
@@ -28,8 +33,19 @@ public class InMemoryCartRepository implements CartRepository {
     }
 
     @Override
-    public void deleteByCustomer(String customer) {
+    public ShippingMethod findShippingMethod(String customer) {
+        return shippingMethods.getOrDefault(customer, ShippingMethods.DEFAULT);
+    }
+
+    @Override
+    public void setShippingMethod(String customer, ShippingMethod method) {
+        shippingMethods.put(customer, method);
+    }
+
+    @Override
+    public void clear(String customer) {
         items.removeIf(item -> item.customer().equals(customer));
+        shippingMethods.remove(customer);
     }
 
     @Override

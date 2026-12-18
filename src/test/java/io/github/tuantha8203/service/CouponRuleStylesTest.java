@@ -6,8 +6,10 @@ import io.github.tuantha8203.model.CouponFacts;
 import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.OrderLine;
+import io.github.tuantha8203.model.PricingInput;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.model.ShopException;
+import io.github.tuantha8203.model.StandardShipping;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -86,7 +88,7 @@ class CouponRuleStylesTest {
     // Lỗi mà code thật báo ra, rỗng nếu mã dùng được
     private static Optional<ErrorCode> errorFromRealCode(CouponFacts facts) {
         try {
-            PriceCalculator.price(LINES, new CouponCombination(List.of(facts)), TODAY);
+            PriceCalculator.price(new PricingInput(LINES, new StandardShipping()), new CouponCombination(List.of(facts)), TODAY);
             return Optional.empty();
         } catch (ShopException e) {
             return Optional.of(e.code());

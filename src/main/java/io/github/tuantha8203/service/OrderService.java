@@ -47,7 +47,8 @@ public class OrderService {
         }
 
         // 3. kiểm tra mã và tính tiền
-        PricedCart pricedCart = pricingService.price(customer, lines, couponCodes);
+        ShippingMethod shippingMethod = cartRepository.findShippingMethod(customer);
+        PricedCart pricedCart = pricingService.price(customer, new PricingInput(lines, shippingMethod), couponCodes);
         PriceBreakdown price = pricedCart.price();
 
         checkoutRules.check(new PricedCheckout(customer, price.total()));
@@ -58,7 +59,7 @@ public class OrderService {
         }
 
         // 5. lưu đơn
-        Order order = new Order(0, customer, "PAID", pricedCart.coupons(), price.subtotal(), price.discount(), price.shipping(), price.total(), LocalDate.now(clock), lines);
+        Order order = new Order(0, customer, "PAID", pricedCart.coupons(), shippingMethod, price, LocalDate.now(clock), lines);
         Order savedOrder = order.withId(orderRepository.insert(order));
 
         // 6. lưu mã đã dùng, dòng hàng, trừ kho
@@ -71,7 +72,7 @@ public class OrderService {
         }
 
         // 7. xoá giỏ, gửi email
-        cartRepository.deleteByCustomer(customer);
+        cartRepository.clear(customer);
         notifier.sendOrderConfirmation(customer, savedOrder.id(), price.total());
 
         return savedOrder;

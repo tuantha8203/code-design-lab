@@ -5,8 +5,8 @@ import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.CouponCombination;
 import io.github.tuantha8203.model.CouponFacts;
 import io.github.tuantha8203.model.ErrorCode;
-import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PricedCart;
+import io.github.tuantha8203.model.PricingInput;
 import io.github.tuantha8203.model.ShopException;
 import io.github.tuantha8203.repository.CouponRepository;
 import io.github.tuantha8203.repository.CouponUsage;
@@ -30,12 +30,12 @@ public class PricingService {
     }
 
     // couponCodes rỗng nghĩa là không dùng mã
-    public PricedCart price(String customer, List<OrderLine> lines, List<CouponCode> couponCodes) {
+    public PricedCart price(String customer, PricingInput input, List<CouponCode> couponCodes) {
         List<CouponFacts> facts = new ArrayList<>();
         for (CouponCode couponCode : couponCodes) {
             facts.add(loadFacts(customer, couponCode));
         }
-        return PriceCalculator.price(lines, new CouponCombination(facts), LocalDate.now(clock));
+        return PriceCalculator.price(input, new CouponCombination(facts), LocalDate.now(clock));
     }
 
     private CouponFacts loadFacts(String customer, CouponCode couponCode) {

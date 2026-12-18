@@ -6,12 +6,14 @@ import io.github.tuantha8203.fake.InMemoryOrderRepository;
 import io.github.tuantha8203.fake.InMemoryProductRepository;
 import io.github.tuantha8203.fake.RecordingNotifier;
 import io.github.tuantha8203.model.ErrorCode;
+import io.github.tuantha8203.model.ExpressShipping;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.model.ShopException;
+import io.github.tuantha8203.model.StandardShipping;
 import io.github.tuantha8203.service.checkout.CartNotEmptyRule;
 import io.github.tuantha8203.service.checkout.CheckoutRequest;
 import io.github.tuantha8203.service.checkout.CheckoutRule;
@@ -70,7 +72,7 @@ class OrderServiceCheckoutTest {
         Order order = orderService.checkout("alice", List.of());
 
         assertEquals(1, order.id());
-        assertEquals(new Money(330000), order.total());
+        assertEquals(new Money(330000), order.price().total());
         assertEquals(TODAY, order.createdOn());
         assertEquals(List.of(new OrderLine("SKU1", new Quantity(2), new Money(150000))), order.lines());
         assertEquals(order, orders.findById(1).orElseThrow());
@@ -112,6 +114,20 @@ class OrderServiceCheckoutTest {
         assertEquals(0, paymentCalls);
         assertEquals(List.of(), orders.findAll());
         assertEquals(1, carts.findByCustomer("alice").size());
+    }
+
+    @Test
+    @DisplayName("Đơn nhớ cách giao, còn giỏ về lại mặc định")
+    void orderKeepsShippingMethod() {
+        carts.addQuantity("alice", "SKU1", new Quantity(2));
+        carts.setShippingMethod("alice", new ExpressShipping());
+
+        orderService.checkout("alice", List.of());
+
+        Order saved = orders.findById(1).orElseThrow();
+        assertEquals(new ExpressShipping(), saved.shippingMethod());
+        assertEquals(new Money(350000), saved.price().total());
+        assertEquals(new StandardShipping(), carts.findShippingMethod("alice"));
     }
 
     @Test

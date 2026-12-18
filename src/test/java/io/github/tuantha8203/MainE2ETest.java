@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.LocalDate;
 
@@ -25,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *                                                                    OK coupon <mã>
  * cart add <khách> <sku> <số lượng>                                  OK cart <khách> <sku> <số lượng>
  * cart remove <khách> <sku>                                          OK cart <khách> <sku> removed
+ * cart shipping <khách> <STANDARD|EXPRESS|PICKUP>                     OK shipping <khách> <cách giao>
  * cart show <khách> [mã1] [mã2]                                      subtotal=..\ndiscount=..\nshipping=..\ntotal=..
  * checkout <khách> [mã1] [mã2]                                       OK order <id> total=<tổng>
  * order show <id>                                                    order <id> <khách> <trạng thái> total=<tổng>
@@ -40,10 +42,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * QUY TẮC
  * - Tiền là số nguyên VND. Tên sản phẩm là một từ, không có dấu cách.
  * - Kết quả nhiều dòng nối bằng "\n", không có "\n" ở cuối.
- * - Phí ship cố định 30000. Mã giảm giá chỉ giảm trên tạm tính (subtotal), trừ FREESHIP.
+ * - Phí ship: STANDARD 30000, EXPRESS 40000 + 5000 * tổng số lượng, PICKUP 0. Chưa chọn thì là STANDARD,
+ *   đặt hàng xong thì về lại STANDARD.
+ * - Mã giảm giá chỉ giảm trên tạm tính (subtotal), trừ FREESHIP.
  * - PERCENT: giảm = subtotal * giá trị / 100, làm tròn xuống, không vượt "giảm tối đa" (0 = không giới hạn).
  * - FIXED: giảm = giá trị, nhưng không vượt subtotal. Cột "giảm tối đa" ghi 0.
- * - FREESHIP: phí ship về 0, discount giữ 0. Cột "giá trị" và "giảm tối đa" ghi 0.
+ * - FREESHIP: discount giữ 0. Phí ship STANDARD về 0, EXPRESS giảm 30000, PICKUP báo COUPON_NOT_APPLICABLE (kiểm tra sau cùng).
+ *   Cột "giá trị" và "giảm tối đa" ghi 0.
  * - BUY2GET1: với từng sản phẩm, cứ 3 cái thì 1 cái miễn phí. Cột "giá trị" và "giảm tối đa" ghi 0.
  * - Loại mã khác bốn loại trên: coupon add báo INVALID_COUPON và không lưu.
  * - Mã còn hạn tới hết ngày hạn dùng. Đủ điều kiện khi subtotal >= đơn tối thiểu.
@@ -61,6 +66,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * MÃ LỖI (in ra "ERROR <mã>")
  * PRODUCT_NOT_FOUND, OUT_OF_STOCK, CART_EMPTY, COUPON_NOT_FOUND, COUPON_EXPIRED,
  * COUPON_MIN_ORDER_NOT_MET, COUPON_ALREADY_USED, COUPON_USAGE_LIMIT_REACHED, COUPON_COMBINATION_NOT_ALLOWED,
+ * COUPON_NOT_APPLICABLE, SHIPPING_METHOD_NOT_FOUND,
  * SHOP_CLOSED, CUSTOMER_BLOCKED, QUANTITY_LIMIT_EXCEEDED, FIRST_ORDER_LIMIT,
  * PAYMENT_FAILED, ORDER_NOT_FOUND, INVALID_PRICE, INVALID_QUANTITY, INVALID_COUPON, UNKNOWN_COMMAND,
  * INTERNAL_ERROR (mọi lỗi ngoài dự kiến: database lỗi, tràn số tiền, lệnh thiếu hoặc sai tham số; chi tiết chỉ ghi ra log)
@@ -772,6 +778,93 @@ class MainE2ETest {
         void checkOrderEmptyBeforeBlocked() {
             run("customer block alice");
             assertEquals("ERROR CART_EMPTY", run("checkout alice"));    // giỏ rỗng
+        }
+    }
+
+    @Nested
+    @DisplayName("CR10: nhiều phương thức giao hàng")
+    class Cr10ShippingMethods {
+
+        @BeforeEach
+        void addCart() {
+            run("cart add alice SKU1 2");   // tiền hàng 300000, tổng số lượng 2
+        }
+
+        @Test
+        void defaultIsStandard() {
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+        }
+
+        @Test
+        void setShippingMethod() {
+            assertEquals("OK shipping alice EXPRESS", run("cart shipping alice EXPRESS"));
+        }
+
+        @Test
+        void unknownShippingMethod() {
+            assertEquals("ERROR SHIPPING_METHOD_NOT_FOUND", run("cart shipping alice ROCKET"));
+            assertEquals(breakdown(300000, 0, 30000, 330000), run("cart show alice"));
+        }
+
+        @Test
+        void expressFee() {
+            run("cart shipping alice EXPRESS");
+            // 40000 + 5000 × 2
+            assertEquals(breakdown(300000, 0, 50000, 350000), run("cart show alice"));
+            assertEquals("OK order 1 total=350000", run("checkout alice"));
+        }
+
+        @Test
+        void expressCountsAllItems() {
+            run("cart add alice SKU2 1");   // tổng số lượng 3, tiền hàng 700000
+            run("cart shipping alice EXPRESS");
+            // 40000 + 5000 × 3
+            assertEquals(breakdown(700000, 0, 55000, 755000), run("cart show alice"));
+        }
+
+        @Test
+        void pickupIsFree() {
+            run("cart shipping alice PICKUP");
+            assertEquals(breakdown(300000, 0, 0, 300000), run("cart show alice"));
+            assertEquals("OK order 1 total=300000", run("checkout alice"));
+        }
+
+        @Test
+        void freeshipWithExpress() {
+            run("coupon add SHIP FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart shipping alice EXPRESS");
+            // 50000 - 30000
+            assertEquals(breakdown(300000, 0, 20000, 320000), run("cart show alice SHIP"));
+            assertEquals("OK order 1 total=320000", run("checkout alice SHIP"));
+        }
+
+        @Test
+        void freeshipWithPickupNotApplicable() {
+            run("coupon add SHIP FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("cart shipping alice PICKUP");
+            assertEquals("ERROR COUPON_NOT_APPLICABLE", run("cart show alice SHIP"));
+            assertEquals("ERROR COUPON_NOT_APPLICABLE", run("checkout alice SHIP"));
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
+        }
+
+        @Test
+        void methodResetsAfterCheckout() {
+            run("cart shipping alice EXPRESS");
+            run("checkout alice");
+            run("cart add alice SKU1 1");
+            assertEquals(breakdown(150000, 0, 30000, 180000), run("cart show alice"));
+        }
+
+        @Test
+        void orderRemembersMethod() throws Exception {
+            run("cart shipping alice EXPRESS");
+            run("checkout alice");
+            // Chưa lệnh nào in cách giao của đơn, nên đọc thẳng từ database
+            try (Connection connection = DriverManager.getConnection(TEST_DB_URL); Statement statement = connection.createStatement();
+                 ResultSet row = statement.executeQuery("SELECT shipping_method FROM orders WHERE id = 1")) {
+                row.next();
+                assertEquals("EXPRESS", row.getString(1));
+            }
         }
     }
 }

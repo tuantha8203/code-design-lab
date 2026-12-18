@@ -5,6 +5,7 @@ import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.model.StandardShipping;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -37,6 +38,6 @@ public class OrderBuilder {
             subtotal = subtotal.plus(line.unitPrice().times(line.quantity().value()));
         }
         PriceBreakdown price = new PriceBreakdown(subtotal, new Money(0), new Money(30000));
-        return new Order(0, customer, "PAID", List.of(), price.subtotal(), price.discount(), price.shipping(), price.total(), LocalDate.of(2026, 6, 15), lines);
+        return new Order(0, customer, "PAID", List.of(), new StandardShipping(), price, LocalDate.of(2026, 6, 15), lines);
     }
 }

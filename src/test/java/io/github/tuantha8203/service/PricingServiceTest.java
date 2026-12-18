@@ -8,8 +8,10 @@ import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
+import io.github.tuantha8203.model.PricingInput;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.model.ShopException;
+import io.github.tuantha8203.model.StandardShipping;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +33,8 @@ class PricingServiceTest {
     private static final CouponCode SALE10 = new CouponCode("SALE10");
 
     // 2 x 150.000 = 300.000
-    private static final List<OrderLine> TWO_SHIRTS = List.of(new OrderLine("SKU1", new Quantity(2), new Money(150000)));
+    private static final PricingInput TWO_SHIRTS = new PricingInput(
+            List.of(new OrderLine("SKU1", new Quantity(2), new Money(150000))), new StandardShipping());
 
     private final InMemoryCouponRepository coupons = new InMemoryCouponRepository();
     private final InMemoryOrderRepository orders = new InMemoryOrderRepository();

@@ -5,9 +5,11 @@ import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
+import io.github.tuantha8203.model.PricingInput;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.model.ShopException;
+import io.github.tuantha8203.model.ShippingMethod;
 import io.github.tuantha8203.repository.CartRepository;
 import io.github.tuantha8203.repository.ProductRepository;
 
@@ -39,6 +41,10 @@ public class CartService {
         cartRepository.delete(customer, sku);
     }
 
+    public void setShippingMethod(String customer, ShippingMethod method) {
+        cartRepository.setShippingMethod(customer, method);
+    }
+
     // couponCodes rỗng nghĩa là không dùng mã
     public PriceBreakdown showCart(String customer, List<CouponCode> couponCodes) {
         List<CartItem> items = cartRepository.findByCustomer(customer);
@@ -50,7 +56,7 @@ public class CartService {
             Product product = findProduct(item.sku());
             lines.add(new OrderLine(item.sku(), item.quantity(), product.getPrice()));
         }
-        return pricingService.price(customer, lines, couponCodes).price();
+        return pricingService.price(customer, new PricingInput(lines, cartRepository.findShippingMethod(customer)), couponCodes).price();
     }
 
     private Product findProduct(String sku) {

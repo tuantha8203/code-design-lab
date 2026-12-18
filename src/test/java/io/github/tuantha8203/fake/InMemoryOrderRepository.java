@@ -72,6 +72,6 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
     }
 
     private static Order copy(Order order, long id, String status, List<AppliedCoupon> coupons, List<OrderLine> lines) {
-        return new Order(id, order.customer(), status, coupons, order.subtotal(), order.discount(), order.shipping(), order.total(), order.createdOn(), lines);
+        return new Order(id, order.customer(), status, coupons, order.shippingMethod(), order.price(), order.createdOn(), lines);
     }
 }

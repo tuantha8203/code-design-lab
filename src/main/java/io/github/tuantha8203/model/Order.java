@@ -8,10 +8,8 @@ public record Order(
         String customer,
         String status, // Trạng thái của đơn hàng
         List<AppliedCoupon> coupons, // Các mã đã áp, rỗng nếu không dùng mã
-        Money subtotal, // Số tiền của đơn hàng trước khi sử dụng mã giảm giá
-        Money discount, // Số tiền giảm giá nếu có sài mã giảm giá
-        Money shipping, // Số tiền ship
-        Money total, // total = subtotal - discount + shipping
+        ShippingMethod shippingMethod,
+        PriceBreakdown price, // Tiền đã chốt lúc đặt hàng
         LocalDate createdOn,
         List<OrderLine> lines) {
 
@@ -23,6 +21,6 @@ public record Order(
 
     // Trả về đơn mới mang id do database sinh ra, đơn cũ giữ nguyên
     public Order withId(long newId) {
-        return new Order(newId, customer, status, coupons, subtotal, discount, shipping, total, createdOn, lines);
+        return new Order(newId, customer, status, coupons, shippingMethod, price, createdOn, lines);
     }
 }

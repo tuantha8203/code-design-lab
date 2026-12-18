@@ -7,6 +7,8 @@ import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.model.ShippingMethod;
+import io.github.tuantha8203.model.ShippingMethods;
 import io.github.tuantha8203.model.ShopException;
 import io.github.tuantha8203.service.*;
 
@@ -116,6 +118,16 @@ public class ShopController {
             cartService.removeFromCart(customer, sku);
             return "OK cart " + customer + " " + sku + " removed";
         }
+        if (parts[0].equals("cart") && parts[1].equals("shipping")) {
+            ShippingMethod method;
+            try {
+                method = ShippingMethods.byName(parts[3]);
+            } catch (IllegalArgumentException e) {
+                throw new ShopException(ErrorCode.SHIPPING_METHOD_NOT_FOUND);
+            }
+            cartService.setShippingMethod(parts[2], method);
+            return "OK shipping " + parts[2] + " " + method.name();
+        }
         if (parts[0].equals("cart") && parts[1].equals("show")) {
             String customer = parts[2];
             List<CouponCode> couponCodes = couponCodesFrom(parts, 3);
@@ -143,13 +155,13 @@ public class ShopController {
             String customer = parts[1];
             List<CouponCode> couponCodes = couponCodesFrom(parts, 2);
             Order order = orderService.checkout(customer, couponCodes);
-            return "OK order " + order.id() + " total=" + order.total().amount();
+            return "OK order " + order.id() + " total=" + order.price().total().amount();
         }
         // === ORDER ===
         if (parts[0].equals("order") && parts[1].equals("show")) {
             long id = Long.parseLong(parts[2]);
             Order order = orderService.getOrder(id);
-            return "order " + order.id() + " " + order.customer() + " " + order.status() + " total=" + order.total().amount();
+            return "order " + order.id() + " " + order.customer() + " " + order.status() + " total=" + order.price().total().amount();
         }
         if (parts[0].equals("order") && parts[1].equals("ship")) {
             long id = Long.parseLong(parts[2]);

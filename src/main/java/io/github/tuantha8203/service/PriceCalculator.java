@@ -9,6 +9,7 @@ import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.PricedCart;
+import io.github.tuantha8203.model.PricingInput;
 import io.github.tuantha8203.model.ShopException;
 
 import java.time.LocalDate;
@@ -19,19 +20,17 @@ import java.util.List;
 // Chỉ dùng những gì được truyền vào, không đọc database, không xem đồng hồ
 public final class PriceCalculator {
 
-    private static final Money SHIPPING_FEE = new Money(30000);
-
     private PriceCalculator() {
     }
 
     // Không mã, một mã hay nhiều mã đều đi chung một đường: kiểm tra, giảm, rồi tới mã kế
-    public static PricedCart price(List<OrderLine> lines, CouponCombination combination, LocalDate today) {
-        PriceBreakdown price = new PriceBreakdown(subtotalOf(lines), new Money(0), SHIPPING_FEE);
+    public static PricedCart price(PricingInput input, CouponCombination combination, LocalDate today) {
+        PriceBreakdown price = new PriceBreakdown(subtotalOf(input.lines()), new Money(0), input.shippingMethod().fee(input.lines()));
         List<AppliedCoupon> applied = new ArrayList<>();
         for (CouponFacts facts : combination.coupons()) {
             // Đơn tối thiểu so với tiền hàng còn lại sau các mã trước
             checkUsable(facts, price.subtotal().minus(price.discount()), today);
-            PriceBreakdown after = facts.coupon().getDiscount().apply(price, lines);
+            PriceBreakdown after = facts.coupon().getDiscount().apply(price, input);
             applied.add(new AppliedCoupon(facts.coupon().getCode(), after.discount().minus(price.discount())));
             price = after;
         }
