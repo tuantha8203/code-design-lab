@@ -45,7 +45,7 @@ class OrderServiceCheckoutTest {
     }
 
     private void assertCheckoutFails(ErrorCode expected) {
-        assertEquals(expected, assertThrows(ShopException.class, () -> orderService.checkout("alice", null)).code());
+        assertEquals(expected, assertThrows(ShopException.class, () -> orderService.checkout("alice", List.of())).code());
     }
 
     @Test
@@ -53,7 +53,7 @@ class OrderServiceCheckoutTest {
     void success() {
         carts.addQuantity("alice", "SKU1", new Quantity(2));
 
-        Order order = orderService.checkout("alice", null);
+        Order order = orderService.checkout("alice", List.of());
 
         assertEquals(1, order.id());
         assertEquals(new Money(330000), order.total());

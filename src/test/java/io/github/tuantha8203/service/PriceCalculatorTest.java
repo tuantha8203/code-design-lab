@@ -1,6 +1,7 @@
 package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.builder.CouponBuilder;
+import io.github.tuantha8203.model.CouponCombination;
 import io.github.tuantha8203.model.CouponFacts;
 import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
@@ -31,9 +32,13 @@ class PriceCalculatorTest {
         return new CouponFacts(coupon.build(), 0, 0);
     }
 
+    private static PriceBreakdown price(List<OrderLine> lines, CouponFacts... coupons) {
+        return PriceCalculator.price(lines, new CouponCombination(List.of(coupons)), TODAY).price();
+    }
+
     // Tiền giảm cho giỏ hàng 300.000
     private static long discount(CouponFacts facts) {
-        return PriceCalculator.price(cart(150000, 2), facts, TODAY).discount().amount();
+        return price(cart(150000, 2), facts).discount().amount();
     }
 
     private static void assertRejected(ErrorCode expected, CouponFacts facts) {
@@ -45,7 +50,7 @@ class PriceCalculatorTest {
     @Test
     @DisplayName("Không dùng mã: tạm tính cộng phí ship")
     void noCoupon() {
-        PriceBreakdown price = PriceCalculator.price(cart(150000, 2), null, TODAY);
+        PriceBreakdown price = price(cart(150000, 2));
 
         assertEquals(new PriceBreakdown(new Money(300000), new Money(0), new Money(30000)), price);
         assertEquals(new Money(330000), price.total());
@@ -58,7 +63,7 @@ class PriceCalculatorTest {
                 new OrderLine("SKU1", new Quantity(2), new Money(150000)),
                 new OrderLine("SKU2", new Quantity(1), new Money(400000)));
 
-        assertEquals(new Money(700000), PriceCalculator.price(lines, null, TODAY).subtotal());
+        assertEquals(new Money(700000), price(lines).subtotal());
     }
 
     @Test
@@ -70,7 +75,7 @@ class PriceCalculatorTest {
     @Test
     @DisplayName("PERCENT làm tròn xuống")
     void percentRoundsDown() {
-        PriceBreakdown price = PriceCalculator.price(cart(99999, 3), unused(aCoupon().percent(10)), TODAY);
+        PriceBreakdown price = price(cart(99999, 3), unused(aCoupon().percent(10)));
         assertEquals(new Money(29999), price.discount());
     }
 
@@ -89,7 +94,7 @@ class PriceCalculatorTest {
     @Test
     @DisplayName("Giảm 100% thì chỉ còn phí ship")
     void fullPercentLeavesShipping() {
-        PriceBreakdown price = PriceCalculator.price(cart(150000, 2), unused(aCoupon().percent(100)), TODAY);
+        PriceBreakdown price = price(cart(150000, 2), unused(aCoupon().percent(100)));
         assertEquals(new Money(30000), price.total());
     }
 

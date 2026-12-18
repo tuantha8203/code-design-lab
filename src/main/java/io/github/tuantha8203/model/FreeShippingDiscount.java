@@ -9,4 +9,9 @@ public record FreeShippingDiscount() implements Discount {
     public PriceBreakdown apply(PriceBreakdown before, List<OrderLine> lines) {
         return new PriceBreakdown(before.subtotal(), before.discount(), new Money(0));
     }
+
+    @Override
+    public CouponGroup group() {
+        return CouponGroup.SHIPPING;
+    }
 }

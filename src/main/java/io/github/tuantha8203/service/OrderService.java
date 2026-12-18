@@ -30,8 +30,8 @@ public class OrderService {
         this.clock = clock;
     }
 
-    // couponCode có thể null
-    public Order checkout(String customer, CouponCode couponCode) {
+    // couponCodes rỗng nghĩa là không dùng mã
+    public Order checkout(String customer, List<CouponCode> couponCodes) {
         List<CartItem> items = cartRepository.findByCustomer(customer);
         if (items.isEmpty()) {
             throw new ShopException(ErrorCode.CART_EMPTY);
@@ -47,7 +47,8 @@ public class OrderService {
         }
 
         // 3. kiểm tra mã và tính tiền
-        PriceBreakdown price = pricingService.price(customer, lines, couponCode);
+        PricedCart pricedCart = pricingService.price(customer, lines, couponCodes);
+        PriceBreakdown price = pricedCart.price();
 
         // 4. thanh toán
         if (!paymentService.pay(price.total())) {
@@ -55,10 +56,13 @@ public class OrderService {
         }
 
         // 5. lưu đơn
-        Order order = new Order(0, customer, "PAID", couponCode, price.subtotal(), price.discount(), price.shipping(), price.total(), LocalDate.now(clock), lines);
+        Order order = new Order(0, customer, "PAID", pricedCart.coupons(), price.subtotal(), price.discount(), price.shipping(), price.total(), LocalDate.now(clock), lines);
         Order savedOrder = order.withId(orderRepository.insert(order));
 
-        // 6. lưu dòng hàng, trừ kho
+        // 6. lưu mã đã dùng, dòng hàng, trừ kho
+        for (AppliedCoupon coupon : savedOrder.coupons()) {
+            orderRepository.insertCoupon(savedOrder.id(), coupon);
+        }
         for (OrderLine line : savedOrder.lines()) {
             orderRepository.insertLine(savedOrder.id(), line);
             productRepository.reduceStock(line.sku(), line.quantity().value());

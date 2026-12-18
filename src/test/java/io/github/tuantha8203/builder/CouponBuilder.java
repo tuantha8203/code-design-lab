@@ -10,7 +10,7 @@ import java.time.LocalDate;
 // Test nào phụ thuộc vào giá trị nào thì phải nêu giá trị đó ra
 public class CouponBuilder {
 
-    private final CouponCode code = new CouponCode("SALE10");
+    private CouponCode code = new CouponCode("SALE10");
     private String type = "PERCENT";
     private long value = 10;
     private Money maxDiscount = new Money(0);
@@ -20,6 +20,17 @@ public class CouponBuilder {
 
     public static CouponBuilder aCoupon() {
         return new CouponBuilder();
+    }
+
+    public CouponBuilder code(String code) {
+        this.code = new CouponCode(code);
+        return this;
+    }
+
+    public CouponBuilder freeShip() {
+        this.type = "FREESHIP";
+        this.value = 0;
+        return this;
     }
 
     public CouponBuilder percent(long percent) {

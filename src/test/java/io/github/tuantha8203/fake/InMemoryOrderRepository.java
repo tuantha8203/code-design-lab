@@ -1,5 +1,6 @@
 package io.github.tuantha8203.fake;
 
+import io.github.tuantha8203.model.AppliedCoupon;
 import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
@@ -12,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 
-// Giống bản JDBC: insert chỉ lưu đơn, dòng hàng phải lưu riêng bằng insertLine
+// Giống bản JDBC: insert chỉ lưu đơn, mã và dòng hàng phải lưu riêng bằng insertCoupon và insertLine
 public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
 
     private final Map<Long, Order> orders = new TreeMap<>();
@@ -20,8 +21,16 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
     @Override
     public long insert(Order order) {
         long id = orders.size() + 1;
-        orders.put(id, copy(order, id, order.status(), List.of()));
+        orders.put(id, copy(order, id, order.status(), List.of(), List.of()));
         return id;
+    }
+
+    @Override
+    public void insertCoupon(long orderId, AppliedCoupon coupon) {
+        Order order = orders.get(orderId);
+        List<AppliedCoupon> coupons = new ArrayList<>(order.coupons());
+        coupons.add(coupon);
+        orders.put(orderId, copy(order, orderId, order.status(), coupons, order.lines()));
     }
 
     @Override
@@ -29,7 +38,7 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
         Order order = orders.get(orderId);
         List<OrderLine> lines = new ArrayList<>(order.lines());
         lines.add(line);
-        orders.put(orderId, copy(order, orderId, order.status(), lines));
+        orders.put(orderId, copy(order, orderId, order.status(), order.coupons(), lines));
     }
 
     @Override
@@ -39,18 +48,18 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
 
     @Override
     public int countByCoupon(CouponCode couponCode) {
-        return (int) orders.values().stream().filter(order -> couponCode.equals(order.couponCode())).count();
+        return (int) orders.values().stream().filter(order -> uses(order, couponCode)).count();
     }
 
     @Override
     public int countByCustomerAndCoupon(String customer, CouponCode couponCode) {
-        return (int) orders.values().stream().filter(order -> order.customer().equals(customer) && couponCode.equals(order.couponCode())).count();
+        return (int) orders.values().stream().filter(order -> order.customer().equals(customer) && uses(order, couponCode)).count();
     }
 
     @Override
     public void updateStatus(long id, String status) {
         Order order = orders.get(id);
-        orders.put(id, copy(order, id, status, order.lines()));
+        orders.put(id, copy(order, id, status, order.coupons(), order.lines()));
     }
 
     // Chỉ để test kiểm tra có những đơn nào
@@ -58,7 +67,11 @@ public class InMemoryOrderRepository implements OrderRepository, CouponUsage {
         return List.copyOf(orders.values());
     }
 
-    private static Order copy(Order order, long id, String status, List<OrderLine> lines) {
-        return new Order(id, order.customer(), status, order.couponCode(), order.subtotal(), order.discount(), order.shipping(), order.total(), order.createdOn(), lines);
+    private static boolean uses(Order order, CouponCode couponCode) {
+        return order.coupons().stream().anyMatch(coupon -> coupon.code().equals(couponCode));
+    }
+
+    private static Order copy(Order order, long id, String status, List<AppliedCoupon> coupons, List<OrderLine> lines) {
+        return new Order(id, order.customer(), status, coupons, order.subtotal(), order.discount(), order.shipping(), order.total(), order.createdOn(), lines);
     }
 }

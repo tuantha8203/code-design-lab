@@ -1,6 +1,5 @@
 package io.github.tuantha8203.builder;
 
-import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
@@ -15,7 +14,6 @@ import java.util.List;
 public class OrderBuilder {
 
     private String customer = "alice";
-    private CouponCode couponCode = null;
     private List<OrderLine> lines = List.of(new OrderLine("SKU1", new Quantity(1), new Money(150000)));
 
     public static OrderBuilder anOrder() {
@@ -24,11 +22,6 @@ public class OrderBuilder {
 
     public OrderBuilder by(String customer) {
         this.customer = customer;
-        return this;
-    }
-
-    public OrderBuilder withCoupon(CouponCode couponCode) {
-        this.couponCode = couponCode;
         return this;
     }
 
@@ -44,6 +37,6 @@ public class OrderBuilder {
             subtotal = subtotal.plus(line.unitPrice().times(line.quantity().value()));
         }
         PriceBreakdown price = new PriceBreakdown(subtotal, new Money(0), new Money(30000));
-        return new Order(0, customer, "PAID", couponCode, price.subtotal(), price.discount(), price.shipping(), price.total(), LocalDate.of(2026, 6, 15), lines);
+        return new Order(0, customer, "PAID", List.of(), price.subtotal(), price.discount(), price.shipping(), price.total(), LocalDate.of(2026, 6, 15), lines);
     }
 }

@@ -24,8 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *                                                                    OK coupon <mã>
  * cart add <khách> <sku> <số lượng>                                  OK cart <khách> <sku> <số lượng>
  * cart remove <khách> <sku>                                          OK cart <khách> <sku> removed
- * cart show <khách> [mã]                                             subtotal=..\ndiscount=..\nshipping=..\ntotal=..
- * checkout <khách> [mã]                                              OK order <id> total=<tổng>
+ * cart show <khách> [mã1] [mã2]                                      subtotal=..\ndiscount=..\nshipping=..\ntotal=..
+ * checkout <khách> [mã1] [mã2]                                       OK order <id> total=<tổng>
  * order show <id>                                                    order <id> <khách> <trạng thái> total=<tổng>
  * order ship <id> / order complete <id>                              OK order <id> SHIPPING / COMPLETED
  * report revenue <yyyy-MM-dd>                                        revenue <ngày> orders=<số đơn> total=<tổng>
@@ -44,14 +44,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * - BUY2GET1: với từng sản phẩm, cứ 3 cái thì 1 cái miễn phí. Cột "giá trị" và "giảm tối đa" ghi 0.
  * - Loại mã khác bốn loại trên: coupon add báo INVALID_COUPON và không lưu.
  * - Mã còn hạn tới hết ngày hạn dùng. Đủ điều kiện khi subtotal >= đơn tối thiểu.
- * - Thứ tự kiểm tra mã: NOT_FOUND -> EXPIRED -> MIN_ORDER_NOT_MET -> ALREADY_USED -> USAGE_LIMIT_REACHED.
+ * - Mỗi đơn tối đa một mã giảm tiền (PERCENT, FIXED, BUY2GET1) và một mã ship (FREESHIP), nhập theo thứ tự nào cũng được.
+ *   Khác đi thì báo COUPON_COMBINATION_NOT_ALLOWED, sau khi đã tìm thấy mọi mã.
+ * - Mã giảm tiền áp trước. Đơn tối thiểu của mã ship so với tiền hàng đã trừ mã giảm tiền.
+ * - Thứ tự kiểm tra từng mã: NOT_FOUND -> EXPIRED -> MIN_ORDER_NOT_MET -> ALREADY_USED -> USAGE_LIMIT_REACHED.
  * - Thanh toán thành công: đơn ở trạng thái PAID, trừ tồn kho, xóa giỏ, ghi một lượt dùng mã.
  * - Thanh toán thất bại: không tạo đơn, không đổi gì cả.
  * - Database mới thì id đơn hàng bắt đầu từ 1.
  *
  * MÃ LỖI (in ra "ERROR <mã>")
  * PRODUCT_NOT_FOUND, OUT_OF_STOCK, CART_EMPTY, COUPON_NOT_FOUND, COUPON_EXPIRED,
- * COUPON_MIN_ORDER_NOT_MET, COUPON_ALREADY_USED, COUPON_USAGE_LIMIT_REACHED,
+ * COUPON_MIN_ORDER_NOT_MET, COUPON_ALREADY_USED, COUPON_USAGE_LIMIT_REACHED, COUPON_COMBINATION_NOT_ALLOWED,
  * PAYMENT_FAILED, ORDER_NOT_FOUND, INVALID_PRICE, INVALID_QUANTITY, INVALID_COUPON, UNKNOWN_COMMAND,
  * INTERNAL_ERROR (mọi lỗi ngoài dự kiến: database lỗi, tràn số tiền, lệnh thiếu hoặc sai tham số; chi tiết chỉ ghi ra log)
  */
@@ -469,7 +472,7 @@ class MainE2ETest {
             statement.execute("DROP TABLE orders CASCADE");
         }
         assertEquals("ERROR INTERNAL_ERROR", run("order show 1"));
-        assertEquals("ERROR INTERNAL_ERROR", run("report discounts"));
+        assertEquals("ERROR INTERNAL_ERROR", run("report revenue " + TODAY));
     }
 
     @Test
@@ -553,6 +556,74 @@ class MainE2ETest {
             run("cart add alice SKU1 3");
             assertEquals("OK order 1 total=330000", run("checkout alice B2G1"));
             assertEquals("B2G1 uses=1 discount=150000", run("report discounts"));
+        }
+    }
+
+    @Nested
+    @DisplayName("CR3: áp hai mã cùng lúc")
+    class Cr3TwoCoupons {
+
+        @BeforeEach
+        void coupons() {
+            addSale10();
+            run("coupon add GIAM50K FIXED 50000 0 " + FUTURE + " 0 100");
+            run("coupon add SHIP0 FREESHIP 0 0 " + FUTURE + " 0 100");
+            run("coupon add SHIP300 FREESHIP 0 0 " + FUTURE + " 300000 100");
+            run("cart add alice SKU1 2");
+        }
+
+        @Test
+        void moneyAndShipCoupon() {
+            assertEquals(breakdown(300000, 30000, 0, 270000), run("cart show alice SALE10 SHIP0"));
+        }
+
+        @Test
+        void inputOrderDoesNotMatter() {
+            assertEquals(breakdown(300000, 30000, 0, 270000), run("cart show alice SHIP0 SALE10"));
+        }
+
+        @Test
+        void twoMoneyCouponsNotAllowed() {
+            assertEquals("ERROR COUPON_COMBINATION_NOT_ALLOWED", run("cart show alice SALE10 GIAM50K"));
+        }
+
+        @Test
+        void sameCouponTwiceNotAllowed() {
+            assertEquals("ERROR COUPON_COMBINATION_NOT_ALLOWED", run("cart show alice SHIP0 SHIP0"));
+        }
+
+        @Test
+        void moreThanTwoCouponsNotAllowed() {
+            assertEquals("ERROR COUPON_COMBINATION_NOT_ALLOWED", run("cart show alice SALE10 SHIP0 GIAM50K"));
+        }
+
+        @Test
+        void unknownSecondCoupon() {
+            assertEquals("ERROR COUPON_NOT_FOUND", run("cart show alice SALE10 NOPE"));
+        }
+
+        @Test
+        void shipMinOrderCheckedAfterMoneyDiscount() {
+            // sau SALE10 còn 270000 < 300000
+            assertEquals("ERROR COUPON_MIN_ORDER_NOT_MET", run("cart show alice SALE10 SHIP300"));
+        }
+
+        @Test
+        void shipMinOrderAloneIsMet() {
+            assertEquals(breakdown(300000, 0, 0, 300000), run("cart show alice SHIP300"));
+        }
+
+        @Test
+        void checkoutTwoCouponsAndReport() {
+            assertEquals("OK order 1 total=270000", run("checkout alice SALE10 SHIP0"));
+            assertEquals("SALE10 uses=1 discount=30000\nSHIP0 uses=1 discount=0", run("report discounts"));
+        }
+
+        @Test
+        void shipCouponAlreadyUsedAfterCombinedOrder() {
+            assertEquals("OK order 1 total=270000", run("checkout alice SALE10 SHIP0"));
+            run("cart add alice SKU1 1");
+            assertEquals("ERROR COUPON_ALREADY_USED", run("checkout alice SHIP0"));
         }
     }
 }

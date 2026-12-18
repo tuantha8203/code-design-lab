@@ -9,4 +9,9 @@ public record FixedDiscount(Money amount) implements Discount {
     public PriceBreakdown apply(PriceBreakdown before, List<OrderLine> lines) {
         return new PriceBreakdown(before.subtotal(), amount.min(before.subtotal()), before.shipping());
     }
+
+    @Override
+    public CouponGroup group() {
+        return CouponGroup.MONEY;
+    }
 }

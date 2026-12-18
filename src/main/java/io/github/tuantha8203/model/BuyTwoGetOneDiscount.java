@@ -13,4 +13,9 @@ public record BuyTwoGetOneDiscount() implements Discount {
         }
         return new PriceBreakdown(before.subtotal(), discount, before.shipping());
     }
+
+    @Override
+    public CouponGroup group() {
+        return CouponGroup.MONEY;
+    }
 }

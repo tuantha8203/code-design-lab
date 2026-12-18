@@ -11,6 +11,8 @@ import io.github.tuantha8203.model.ShopException;
 import io.github.tuantha8203.service.*;
 
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 
 public class ShopController {
 
@@ -93,11 +95,8 @@ public class ShopController {
         }
         if (parts[0].equals("cart") && parts[1].equals("show")) {
             String customer = parts[2];
-            CouponCode couponCode = null;
-            if (parts.length == 4) {
-                couponCode = new CouponCode(parts[3]);
-            }
-            PriceBreakdown price = cartService.showCart(customer, couponCode);
+            List<CouponCode> couponCodes = couponCodesFrom(parts, 3);
+            PriceBreakdown price = cartService.showCart(customer, couponCodes);
             return "subtotal=" + price.subtotal().amount() + "\n" + "discount=" + price.discount().amount() + "\n" + "shipping=" + price.shipping().amount() + "\n" + "total=" + price.total().amount();
         }
         // === COUPON ===
@@ -119,11 +118,8 @@ public class ShopController {
         // === CHECKOUT ===
         if (parts[0].equals("checkout")) {
             String customer = parts[1];
-            CouponCode couponCode = null;
-            if (parts.length == 3) {
-                couponCode = new CouponCode(parts[2]);
-            }
-            Order order = orderService.checkout(customer, couponCode);
+            List<CouponCode> couponCodes = couponCodesFrom(parts, 2);
+            Order order = orderService.checkout(customer, couponCodes);
             return "OK order " + order.id() + " total=" + order.total().amount();
         }
         // === ORDER ===
@@ -156,5 +152,10 @@ public class ShopController {
             return reportService.exportCsv();
         }
         return "ERROR UNKNOWN_COMMAND";
+    }
+
+    // Mọi phần từ vị trí start trở đi là mã giảm giá. Có được dùng chung hay không thì CouponCombination quyết định
+    private static List<CouponCode> couponCodesFrom(String[] parts, int start) {
+        return Arrays.stream(parts).skip(start).map(CouponCode::new).toList();
     }
 }

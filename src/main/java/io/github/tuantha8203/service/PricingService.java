@@ -2,16 +2,18 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.model.Coupon;
 import io.github.tuantha8203.model.CouponCode;
+import io.github.tuantha8203.model.CouponCombination;
 import io.github.tuantha8203.model.CouponFacts;
 import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.OrderLine;
-import io.github.tuantha8203.model.PriceBreakdown;
+import io.github.tuantha8203.model.PricedCart;
 import io.github.tuantha8203.model.ShopException;
 import io.github.tuantha8203.repository.CouponRepository;
 import io.github.tuantha8203.repository.CouponUsage;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 // Vỏ: lấy dữ liệu rồi đưa cho PriceCalculator tính. cart show và checkout cùng gọi vào đây
@@ -27,10 +29,13 @@ public class PricingService {
         this.clock = clock;
     }
 
-    // couponCode có thể null (không dùng mã)
-    public PriceBreakdown price(String customer, List<OrderLine> lines, CouponCode couponCode) {
-        CouponFacts facts = couponCode == null ? null : loadFacts(customer, couponCode);
-        return PriceCalculator.price(lines, facts, LocalDate.now(clock));
+    // couponCodes rỗng nghĩa là không dùng mã
+    public PricedCart price(String customer, List<OrderLine> lines, List<CouponCode> couponCodes) {
+        List<CouponFacts> facts = new ArrayList<>();
+        for (CouponCode couponCode : couponCodes) {
+            facts.add(loadFacts(customer, couponCode));
+        }
+        return PriceCalculator.price(lines, new CouponCombination(facts), LocalDate.now(clock));
     }
 
     private CouponFacts loadFacts(String customer, CouponCode couponCode) {

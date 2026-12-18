@@ -2,6 +2,7 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.fake.InMemoryCouponRepository;
 import io.github.tuantha8203.fake.InMemoryOrderRepository;
+import io.github.tuantha8203.model.AppliedCoupon;
 import io.github.tuantha8203.model.CouponCode;
 import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.Money;
@@ -37,7 +38,12 @@ class PricingServiceTest {
     private final PricingService pricing = new PricingService(coupons, orders, CLOCK);
 
     private long discount() {
-        return pricing.price("alice", TWO_SHIRTS, SALE10).discount().amount();
+        return pricing.price("alice", TWO_SHIRTS, List.of(SALE10)).price().discount().amount();
+    }
+
+    private void saveOrderUsingSale10(String customer) {
+        long id = orders.insert(anOrder().by(customer).build());
+        orders.insertCoupon(id, new AppliedCoupon(SALE10, new Money(15000)));
     }
 
     private void assertRejected(ErrorCode expected) {
@@ -47,7 +53,7 @@ class PricingServiceTest {
     @Test
     @DisplayName("Không dùng mã")
     void noCoupon() {
-        PriceBreakdown price = pricing.price("alice", TWO_SHIRTS, null);
+        PriceBreakdown price = pricing.price("alice", TWO_SHIRTS, List.of()).price();
 
         assertEquals(new PriceBreakdown(new Money(300000), new Money(0), new Money(30000)), price);
         assertEquals(new Money(330000), price.total());
@@ -108,10 +114,10 @@ class PricingServiceTest {
     @DisplayName("Khách đã dùng mã thì bị chặn, khách khác dùng thì không sao")
     void alreadyUsed() {
         coupons.insert(aCoupon().percent(10).build());
-        orders.insert(anOrder().by("bob").withCoupon(SALE10).build());
+        saveOrderUsingSale10("bob");
         assertEquals(30000, discount());
 
-        orders.insert(anOrder().by("alice").withCoupon(SALE10).build());
+        saveOrderUsingSale10("alice");
         assertRejected(ErrorCode.COUPON_ALREADY_USED);
     }
 
@@ -119,7 +125,7 @@ class PricingServiceTest {
     @DisplayName("Mã hết lượt")
     void usageLimitReached() {
         coupons.insert(aCoupon().maxUses(1).build());
-        orders.insert(anOrder().by("bob").withCoupon(SALE10).build());
+        saveOrderUsingSale10("bob");
         assertRejected(ErrorCode.COUPON_USAGE_LIMIT_REACHED);
     }
 }

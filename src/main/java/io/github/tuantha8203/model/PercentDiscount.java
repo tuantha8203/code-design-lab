@@ -19,4 +19,9 @@ public record PercentDiscount(long percent, Money maxDiscount) implements Discou
         }
         return new PriceBreakdown(before.subtotal(), discount, before.shipping());
     }
+
+    @Override
+    public CouponGroup group() {
+        return CouponGroup.MONEY;
+    }
 }

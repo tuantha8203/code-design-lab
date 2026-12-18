@@ -39,8 +39,8 @@ public class CartService {
         cartRepository.delete(customer, sku);
     }
 
-    // couponCode có thể null (không dùng mã)
-    public PriceBreakdown showCart(String customer, CouponCode couponCode) {
+    // couponCodes rỗng nghĩa là không dùng mã
+    public PriceBreakdown showCart(String customer, List<CouponCode> couponCodes) {
         List<CartItem> items = cartRepository.findByCustomer(customer);
         if (items.isEmpty()) {
             throw new ShopException(ErrorCode.CART_EMPTY);
@@ -50,7 +50,7 @@ public class CartService {
             Product product = findProduct(item.sku());
             lines.add(new OrderLine(item.sku(), item.quantity(), product.getPrice()));
         }
-        return pricingService.price(customer, lines, couponCode);
+        return pricingService.price(customer, lines, couponCodes).price();
     }
 
     private Product findProduct(String sku) {

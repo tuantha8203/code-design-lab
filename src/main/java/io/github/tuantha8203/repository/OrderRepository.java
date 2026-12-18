@@ -1,5 +1,6 @@
 package io.github.tuantha8203.repository;
 
+import io.github.tuantha8203.model.AppliedCoupon;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
 
@@ -10,6 +11,8 @@ public interface OrderRepository {
 
     // trả về id do database sinh ra
     long insert(Order order);
+
+    void insertCoupon(long orderId, AppliedCoupon coupon);
 
     void insertLine(long orderId, OrderLine line);
 

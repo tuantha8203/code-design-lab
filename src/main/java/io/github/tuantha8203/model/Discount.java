@@ -7,4 +7,7 @@ public interface Discount {
 
     // before: giá khi chưa áp mã. Trả về giá sau khi áp mã
     PriceBreakdown apply(PriceBreakdown before, List<OrderLine> lines);
+
+    // Mỗi đơn chỉ được dùng tối đa một mã của mỗi nhóm, xem CouponCombination
+    CouponGroup group();
 }
