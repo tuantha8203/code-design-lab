@@ -7,6 +7,7 @@ import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.repository.CouponUsage;
+import io.github.tuantha8203.repository.OrderHistory;
 import io.github.tuantha8203.repository.OrderRepository;
 import io.github.tuantha8203.repository.ReportQueries;
 import io.github.tuantha8203.repository.RepositoryException;
@@ -20,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-public class JdbcOrderRepository implements OrderRepository, CouponUsage, ReportQueries {
+public class JdbcOrderRepository implements OrderRepository, CouponUsage, OrderHistory, ReportQueries {
 
     private final Database database;
 
@@ -148,6 +149,20 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, Report
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, customer);
             statement.setString(2, couponCode.value());
+            try (ResultSet row = statement.executeQuery()) {
+                row.next();
+                return row.getInt(1);
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException(e);
+        }
+    }
+
+    @Override
+    public int countByCustomer(String customer) {
+        String sql = "SELECT COUNT(*) FROM orders WHERE customer = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, customer);
             try (ResultSet row = statement.executeQuery()) {
                 row.next();
                 return row.getInt(1);

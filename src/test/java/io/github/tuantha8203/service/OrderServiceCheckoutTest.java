@@ -12,6 +12,12 @@ import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.model.ShopException;
+import io.github.tuantha8203.service.checkout.CartNotEmptyRule;
+import io.github.tuantha8203.service.checkout.CheckoutRequest;
+import io.github.tuantha8203.service.checkout.CheckoutRule;
+import io.github.tuantha8203.service.checkout.CheckoutRules;
+import io.github.tuantha8203.service.checkout.InStockRule;
+import io.github.tuantha8203.service.checkout.PricedCheckout;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,10 +39,18 @@ class OrderServiceCheckoutTest {
     private final InMemoryProductRepository products = new InMemoryProductRepository();
     private final InMemoryCartRepository carts = new InMemoryCartRepository();
     private final InMemoryOrderRepository orders = new InMemoryOrderRepository();
-    private final PaymentService payment = new PaymentService();
+    private int paymentCalls = 0;
+    private final PaymentService payment = new PaymentService() {
+        @Override
+        public boolean pay(Money amount) {
+            paymentCalls++;
+            return super.pay(amount);
+        }
+    };
     private final RecordingNotifier notifier = new RecordingNotifier();
     private final PricingService pricing = new PricingService(new InMemoryCouponRepository(), orders, CLOCK);
-    private final OrderService orderService = new OrderService(orders, carts, products, pricing, payment, notifier, CLOCK);
+    private final CheckoutRules rules = new CheckoutRules(List.of(new CartNotEmptyRule(), new InStockRule(products)), List.of());
+    private final OrderService orderService = new OrderService(orders, carts, products, rules, pricing, payment, notifier, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -77,6 +91,27 @@ class OrderServiceCheckoutTest {
         assertEquals(10, products.findBySku("SKU1").orElseThrow().getStock());
         assertEquals(1, carts.findByCustomer("alice").size());
         assertEquals(List.of(), notifier.sent);
+    }
+
+    @Test
+    @DisplayName("Luật nào chặn lại, trước hay sau khi tính giá, thì cũng không gọi thanh toán và không tạo đơn")
+    void blockedCheckoutDoesNotCallPayment() {
+        carts.addQuantity("alice", "SKU1", new Quantity(1));
+        CheckoutRule<CheckoutRequest> blockBefore = request -> {
+            throw new ShopException(ErrorCode.CUSTOMER_BLOCKED);
+        };
+        CheckoutRule<PricedCheckout> blockAfter = request -> {
+            throw new ShopException(ErrorCode.FIRST_ORDER_LIMIT);
+        };
+
+        for (CheckoutRules blocking : List.of(new CheckoutRules(List.of(blockBefore), List.of()), new CheckoutRules(List.of(), List.of(blockAfter)))) {
+            OrderService blocked = new OrderService(orders, carts, products, blocking, pricing, payment, notifier, CLOCK);
+            assertThrows(ShopException.class, () -> blocked.checkout("alice", List.of()));
+        }
+
+        assertEquals(0, paymentCalls);
+        assertEquals(List.of(), orders.findAll());
+        assertEquals(1, carts.findByCustomer("alice").size());
     }
 
     @Test

@@ -24,14 +24,18 @@ public class ShopController {
     private final OrderService orderService;
     private final ReportService reportService;
     private final PaymentService paymentService;
+    private final CustomerService customerService;
+    private final ShopStatus shopStatus;
 
-    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService) {
+    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, CustomerService customerService, ShopStatus shopStatus) {
         this.productService = productService;
         this.cartService = cartService;
         this.couponService = couponService;
         this.orderService = orderService;
         this.reportService = reportService;
         this.paymentService = paymentService;
+        this.customerService = customerService;
+        this.shopStatus = shopStatus;
     }
 
     // Nơi duy nhất đổi lỗi thành chuỗi cho khách
@@ -54,7 +58,26 @@ public class ShopController {
             paymentService.setMode(parts[2]);
             return "OK payment " + parts[2];
         }
+        // === SHOP ===
+        if (parts[0].equals("shop") && parts[1].equals("maintenance") && (parts[2].equals("on") || parts[2].equals("off"))) {
+            shopStatus.setMaintenance(parts[2].equals("on"));
+            return "OK maintenance " + parts[2];
+        }
+        // === CUSTOMER ===
+        if (parts[0].equals("customer") && parts[1].equals("block")) {
+            customerService.block(parts[2]);
+            return "OK customer " + parts[2] + " blocked";
+        }
+        if (parts[0].equals("customer") && parts[1].equals("unblock")) {
+            customerService.unblock(parts[2]);
+            return "OK customer " + parts[2] + " unblocked";
+        }
         // === PRODUCT ===
+        if (parts[0].equals("product") && parts[1].equals("limit")) {
+            int limit = Integer.parseInt(parts[3]);
+            productService.setLimit(parts[2], limit);
+            return "OK product " + parts[2] + " limit " + limit;
+        }
         if (parts[0].equals("product") && parts[1].equals("add")) {
             String sku = parts[2];
             String name = parts[3];

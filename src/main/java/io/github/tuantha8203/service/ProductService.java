@@ -18,6 +18,15 @@ public class ProductService {
         this.productRepository.insert(new Product(sku, name, price, stock));
     }
 
+    // 0 nghĩa là không giới hạn
+    public void setLimit(String sku, int maxPerOrder) {
+        if (maxPerOrder < 0) {
+            throw new ShopException(ErrorCode.INVALID_QUANTITY);
+        }
+        getProduct(sku);
+        productRepository.updateMaxPerOrder(sku, maxPerOrder);
+    }
+
     public Product getProduct(String sku) {
         return this.productRepository.findBySku(sku).orElseThrow(() -> new ShopException(ErrorCode.PRODUCT_NOT_FOUND));
     }

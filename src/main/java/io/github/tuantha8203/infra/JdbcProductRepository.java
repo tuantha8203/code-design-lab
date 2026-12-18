@@ -35,14 +35,14 @@ public class JdbcProductRepository implements ProductRepository {
 
     @Override
     public Optional<Product> findBySku(String sku) {
-        String sql = "SELECT sku, name, price, stock FROM products WHERE sku = ?";
+        String sql = "SELECT sku, name, price, stock, max_per_order FROM products WHERE sku = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, sku);
             try (ResultSet row = statement.executeQuery()) {
                 if (!row.next()) {
                     return Optional.empty();
                 }
-                return Optional.of(new Product(row.getString("sku"), row.getString("name"), new Money(row.getLong("price")), row.getInt("stock")));
+                return Optional.of(new Product(row.getString("sku"), row.getString("name"), new Money(row.getLong("price")), row.getInt("stock"), row.getInt("max_per_order")));
             }
         } catch (SQLException e) {
             throw new RepositoryException(e);
@@ -54,6 +54,18 @@ public class JdbcProductRepository implements ProductRepository {
         String sql = "UPDATE products SET stock = stock - ? WHERE sku = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, quantity);
+            statement.setString(2, sku);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RepositoryException(e);
+        }
+    }
+
+    @Override
+    public void updateMaxPerOrder(String sku, int maxPerOrder) {
+        String sql = "UPDATE products SET max_per_order = ? WHERE sku = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, maxPerOrder);
             statement.setString(2, sku);
             statement.executeUpdate();
         } catch (SQLException e) {

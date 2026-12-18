@@ -9,7 +9,7 @@ product add SKU-QUAN Quan-jean 400000 10
 product add SKU-NON Non-luoi 99999 10
 product add SKU-TAT Tat-co-ngan 35000 50
 product add SKU-VI Vi-da 210000 5
-product add SKU-DONG Dong-ho 2500000 2
+product add SKU-DONG Dong-ho 1450000 2
 product show SKU-NON
 product show SKU-KHONG-CO
 

@@ -11,4 +11,6 @@ public interface ProductRepository {
     Optional<Product> findBySku(String sku);
 
     void reduceStock(String sku, int quantity);
+
+    void updateMaxPerOrder(String sku, int maxPerOrder);
 }

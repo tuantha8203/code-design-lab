@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  * LỆNH                                                               KẾT QUẢ KHI THÀNH CÔNG
  * product add <sku> <tên> <giá> <tồn kho>                            OK product <sku>
+ * product limit <sku> <n>                                            OK product <sku> limit <n>   (0 = không giới hạn)
  * product show <sku>                                                 <sku> <tên> <giá> <tồn kho>
  * coupon add <mã> <PERCENT|FIXED|FREESHIP|BUY2GET1> <giá trị> <giảm tối đa> <hạn dùng> <đơn tối thiểu> <số lượt>
  *                                                                    OK coupon <mã>
@@ -28,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * checkout <khách> [mã1] [mã2]                                       OK order <id> total=<tổng>
  * order show <id>                                                    order <id> <khách> <trạng thái> total=<tổng>
  * order ship <id> / order complete <id>                              OK order <id> SHIPPING / COMPLETED
+ * shop maintenance on / off                                          OK maintenance on / off
+ * customer block <khách> / customer unblock <khách>                  OK customer <khách> blocked / unblocked
  * report revenue <yyyy-MM-dd>                                        revenue <ngày> orders=<số đơn> total=<tổng>
  * report top-products <n>                                            mỗi dòng: <sku> qty=<số lượng>
  * report discounts                                                   mỗi dòng: <mã> uses=<lượt> discount=<tổng giảm>
@@ -48,6 +51,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *   Khác đi thì báo COUPON_COMBINATION_NOT_ALLOWED, sau khi đã tìm thấy mọi mã.
  * - Mã giảm tiền áp trước. Đơn tối thiểu của mã ship so với tiền hàng đã trừ mã giảm tiền.
  * - Thứ tự kiểm tra từng mã: NOT_FOUND -> EXPIRED -> MIN_ORDER_NOT_MET -> ALREADY_USED -> USAGE_LIMIT_REACHED.
+ * - Thứ tự kiểm tra khi checkout: SHOP_CLOSED -> CART_EMPTY -> CUSTOMER_BLOCKED -> QUANTITY_LIMIT_EXCEEDED -> OUT_OF_STOCK
+ *   -> luật mã giảm giá -> FIRST_ORDER_LIMIT -> PAYMENT_FAILED. cart show chỉ xem giá, không chạy các luật đặt hàng.
+ * - FIRST_ORDER_LIMIT: khách chưa có đơn nào thì tổng tiền không được vượt 3000000.
  * - Thanh toán thành công: đơn ở trạng thái PAID, trừ tồn kho, xóa giỏ, ghi một lượt dùng mã.
  * - Thanh toán thất bại: không tạo đơn, không đổi gì cả.
  * - Database mới thì id đơn hàng bắt đầu từ 1.
@@ -55,6 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * MÃ LỖI (in ra "ERROR <mã>")
  * PRODUCT_NOT_FOUND, OUT_OF_STOCK, CART_EMPTY, COUPON_NOT_FOUND, COUPON_EXPIRED,
  * COUPON_MIN_ORDER_NOT_MET, COUPON_ALREADY_USED, COUPON_USAGE_LIMIT_REACHED, COUPON_COMBINATION_NOT_ALLOWED,
+ * SHOP_CLOSED, CUSTOMER_BLOCKED, QUANTITY_LIMIT_EXCEEDED, FIRST_ORDER_LIMIT,
  * PAYMENT_FAILED, ORDER_NOT_FOUND, INVALID_PRICE, INVALID_QUANTITY, INVALID_COUPON, UNKNOWN_COMMAND,
  * INTERNAL_ERROR (mọi lỗi ngoài dự kiến: database lỗi, tràn số tiền, lệnh thiếu hoặc sai tham số; chi tiết chỉ ghi ra log)
  */
@@ -624,6 +631,147 @@ class MainE2ETest {
             assertEquals("OK order 1 total=270000", run("checkout alice SALE10 SHIP0"));
             run("cart add alice SKU1 1");
             assertEquals("ERROR COUPON_ALREADY_USED", run("checkout alice SHIP0"));
+        }
+    }
+
+    @Nested
+    @DisplayName("CR11: chuỗi kiểm tra trước checkout")
+    class Cr11CheckoutRules {
+
+        // ===== BẢO TRÌ =====
+
+        @Test
+        void maintenanceBlocksCheckout() {
+            run("cart add alice SKU1 1");
+            assertEquals("OK maintenance on", run("shop maintenance on"));
+            assertEquals("ERROR SHOP_CLOSED", run("checkout alice"));
+            // cart show là xem giá, không chạy luật mới
+            assertEquals(breakdown(150000, 0, 30000, 180000), run("cart show alice"));
+        }
+
+        @Test
+        void maintenanceOffAllowsCheckout() {
+            run("cart add alice SKU1 1");
+            run("shop maintenance on");
+            assertEquals("OK maintenance off", run("shop maintenance off"));
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+        }
+
+        // ===== KHÁCH BỊ KHOÁ =====
+
+        @Test
+        void blockedCustomerCannotCheckout() {
+            run("cart add alice SKU1 1");
+            assertEquals("OK customer alice blocked", run("customer block alice"));
+            assertEquals("ERROR CUSTOMER_BLOCKED", run("checkout alice"));
+            assertEquals("OK customer alice unblocked", run("customer unblock alice"));
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+        }
+
+        @Test
+        void blockCustomerWhoNeverBought() {
+            run("customer block bob");
+            run("cart add bob SKU1 1");
+            assertEquals("ERROR CUSTOMER_BLOCKED", run("checkout bob"));
+        }
+
+        // ===== GIỚI HẠN SỐ LƯỢNG =====
+
+        @Test
+        void quantityLimitExceeded() {
+            assertEquals("OK product SKU1 limit 2", run("product limit SKU1 2"));
+            run("cart add alice SKU1 3");
+            assertEquals("ERROR QUANTITY_LIMIT_EXCEEDED", run("checkout alice"));
+            // đúng bằng giới hạn thì được
+            run("cart remove alice SKU1");
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
+        }
+
+        @Test
+        void quantityLimitZeroMeansNone() {
+            run("product limit SKU1 2");
+            run("product limit SKU1 0");
+            run("cart add alice SKU1 3");
+            assertEquals("OK order 1 total=480000", run("checkout alice"));
+        }
+
+        @Test
+        void quantityLimitUnknownProduct() {
+            assertEquals("ERROR PRODUCT_NOT_FOUND", run("product limit NOPE 2"));
+        }
+
+        @Test
+        void negativeQuantityLimitIsRejected() {
+            assertEquals("ERROR INVALID_QUANTITY", run("product limit SKU1 -1"));
+        }
+
+        // ===== ĐƠN ĐẦU TIÊN =====
+
+        @Test
+        void firstOrderLimit() {
+            run("product add TV Tivi 1000000 10");
+            run("cart add alice TV 4");            // 4000000 + 30000
+            assertEquals("ERROR FIRST_ORDER_LIMIT", run("checkout alice"));
+            assertEquals("ERROR ORDER_NOT_FOUND", run("order show 1"));
+        }
+
+        @Test
+        void firstOrderExactlyAtLimit() {
+            run("product add TV Tivi 2970000 10");
+            run("cart add alice TV 1");            // 2970000 + 30000, đúng 3000000: không vượt
+            assertEquals("OK order 1 total=3000000", run("checkout alice"));
+        }
+
+        @Test
+        void secondOrderHasNoLimit() {
+            run("product add TV Tivi 1000000 10");
+            run("cart add alice SKU1 1");
+            run("checkout alice");                 // đơn 1
+            run("cart add alice TV 4");
+            assertEquals("OK order 2 total=4030000", run("checkout alice"));
+        }
+
+        // ===== THỨ TỰ =====
+
+        @Test
+        void checkOrderMaintenanceFirst() {
+            run("shop maintenance on");
+            assertEquals("ERROR SHOP_CLOSED", run("checkout alice"));   // giỏ rỗng
+        }
+
+        // Vi phạm nhiều luật cùng lúc rồi gỡ dần: mỗi lần chỉ thấy luật đứng trước nhất
+        @Test
+        void orderOfChecksBeforePricing() {
+            run("product add TV Tivi 1000000 5");
+            run("cart add alice TV 4");
+            run("cart add bob TV 2");
+            run("checkout bob");                   // còn 3 TV, không đủ cho alice
+            run("product limit TV 3");
+            run("customer block alice");
+            run("shop maintenance on");
+            assertEquals("ERROR SHOP_CLOSED", run("checkout alice NOPE"));
+            run("shop maintenance off");
+            assertEquals("ERROR CUSTOMER_BLOCKED", run("checkout alice NOPE"));
+            run("customer unblock alice");
+            assertEquals("ERROR QUANTITY_LIMIT_EXCEEDED", run("checkout alice NOPE"));
+            run("product limit TV 0");
+            assertEquals("ERROR OUT_OF_STOCK", run("checkout alice NOPE"));
+        }
+
+        @Test
+        void orderOfChecksAfterPricing() {
+            run("product add TV Tivi 1000000 5");
+            run("cart add alice TV 4");
+            run("payment set fail");
+            assertEquals("ERROR COUPON_NOT_FOUND", run("checkout alice NOPE"));
+            assertEquals("ERROR FIRST_ORDER_LIMIT", run("checkout alice"));
+        }
+
+        @Test
+        void checkOrderEmptyBeforeBlocked() {
+            run("customer block alice");
+            assertEquals("ERROR CART_EMPTY", run("checkout alice"));    // giỏ rỗng
         }
     }
 }

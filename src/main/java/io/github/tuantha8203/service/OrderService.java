@@ -4,6 +4,9 @@ import io.github.tuantha8203.model.*;
 import io.github.tuantha8203.repository.CartRepository;
 import io.github.tuantha8203.repository.OrderRepository;
 import io.github.tuantha8203.repository.ProductRepository;
+import io.github.tuantha8203.service.checkout.CheckoutRequest;
+import io.github.tuantha8203.service.checkout.CheckoutRules;
+import io.github.tuantha8203.service.checkout.PricedCheckout;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -15,15 +18,17 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
+    private final CheckoutRules checkoutRules;
     private final PricingService pricingService;
     private final PaymentService paymentService;
     private final Notifier notifier;
     private final Clock clock;
 
-    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, PricingService pricingService, PaymentService paymentService, Notifier notifier, Clock clock) {
+    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, CheckoutRules checkoutRules, PricingService pricingService, PaymentService paymentService, Notifier notifier, Clock clock) {
         this.orderRepository = orderRepository;
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
+        this.checkoutRules = checkoutRules;
         this.pricingService = pricingService;
         this.paymentService = paymentService;
         this.notifier = notifier;
@@ -33,22 +38,19 @@ public class OrderService {
     // couponCodes rỗng nghĩa là không dùng mã
     public Order checkout(String customer, List<CouponCode> couponCodes) {
         List<CartItem> items = cartRepository.findByCustomer(customer);
-        if (items.isEmpty()) {
-            throw new ShopException(ErrorCode.CART_EMPTY);
-        }
+        checkoutRules.check(new CheckoutRequest(customer, items));
 
         List<OrderLine> lines = new ArrayList<>();
         for (CartItem item : items) {
             Product product = findProduct(item.sku());
-            if (product.getStock() < item.quantity().value()) {
-                throw new ShopException(ErrorCode.OUT_OF_STOCK);
-            }
             lines.add(new OrderLine(item.sku(), item.quantity(), product.getPrice()));
         }
 
         // 3. kiểm tra mã và tính tiền
         PricedCart pricedCart = pricingService.price(customer, lines, couponCodes);
         PriceBreakdown price = pricedCart.price();
+
+        checkoutRules.check(new PricedCheckout(customer, price.total()));
 
         // 4. thanh toán
         if (!paymentService.pay(price.total())) {

@@ -20,7 +20,7 @@ OK product SKU-TAT
 > product add SKU-VI Vi-da 210000 5
 OK product SKU-VI
 
-> product add SKU-DONG Dong-ho 2500000 2
+> product add SKU-DONG Dong-ho 1450000 2
 OK product SKU-DONG
 
 > product show SKU-NON
@@ -233,13 +233,13 @@ OK cart hai SKU-DONG 2
 OK cart lan SKU-DONG 1
 
 > checkout hai
-OK order 10 total=5030000
+OK order 10 total=2930000
 
 > checkout lan
 ERROR OUT_OF_STOCK
 
 > product show SKU-DONG
-SKU-DONG Dong-ho 2500000 0
+SKU-DONG Dong-ho 1450000 0
 
 > cart add kim SKU-DONG 5
 ERROR OUT_OF_STOCK
@@ -319,7 +319,7 @@ ERROR UNKNOWN_COMMAND
 
 # ===== Báo cáo =====
 > report revenue <TODAY>
-revenue <TODAY> orders=11 total=6737498
+revenue <TODAY> orders=11 total=4637498
 
 > report revenue 2000-01-01
 revenue 2000-01-01 orders=0 total=0
@@ -358,6 +358,6 @@ order_id,date,customer,subtotal,discount,shipping,total
 7,<TODAY>,giang,35000,20000,30000,45000
 8,<TODAY>,an,35000,0,30000,65000
 9,<TODAY>,binh,70000,3500,30000,96500
-10,<TODAY>,hai,5000000,0,30000,5030000
+10,<TODAY>,hai,2900000,0,30000,2930000
 11,<TODAY>,lan,210000,0,30000,240000
 
