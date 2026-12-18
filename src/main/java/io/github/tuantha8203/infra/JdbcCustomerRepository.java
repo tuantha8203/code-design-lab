@@ -40,4 +40,29 @@ public class JdbcCustomerRepository implements CustomerRepository {
             throw new RepositoryException(e);
         }
     }
+
+    @Override
+    public void addPoints(String customer, long points) {
+        String sql = "INSERT INTO customers (name, points) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET points = customers.points + EXCLUDED.points";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, customer);
+            statement.setLong(2, points);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RepositoryException(e);
+        }
+    }
+
+    @Override
+    public long findPoints(String customer) {
+        String sql = "SELECT points FROM customers WHERE name = ?";
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, customer);
+            try (ResultSet row = statement.executeQuery()) {
+                return row.next() ? row.getLong("points") : 0;
+            }
+        } catch (SQLException e) {
+            throw new RepositoryException(e);
+        }
+    }
 }

@@ -27,12 +27,13 @@ public class ShopController {
     private final ReportService reportService;
     private final PaymentService paymentService;
     private final PaymentSimulator paymentSimulator;
+    private final SmsSimulator smsSimulator;
     private final CustomerService customerService;
     private final ShopStatus shopStatus;
     private final CallLog callLog;
     private final ProductQueryStats productQueryStats;
 
-    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, PaymentSimulator paymentSimulator, CustomerService customerService, ShopStatus shopStatus, CallLog callLog, ProductQueryStats productQueryStats) {
+    public ShopController(ProductService productService, CartService cartService, CouponService couponService, OrderService orderService, ReportService reportService, PaymentService paymentService, PaymentSimulator paymentSimulator, SmsSimulator smsSimulator, CustomerService customerService, ShopStatus shopStatus, CallLog callLog, ProductQueryStats productQueryStats) {
         this.productService = productService;
         this.cartService = cartService;
         this.couponService = couponService;
@@ -40,6 +41,7 @@ public class ShopController {
         this.reportService = reportService;
         this.paymentService = paymentService;
         this.paymentSimulator = paymentSimulator;
+        this.smsSimulator = smsSimulator;
         this.customerService = customerService;
         this.shopStatus = shopStatus;
         this.callLog = callLog;
@@ -75,6 +77,16 @@ public class ShopController {
             paymentService.selectGateway(parts[2]);
             return "OK payment gateway " + parts[2];
         }
+        // === SMS ===
+        if (parts[0].equals("sms") && parts[1].equals("set") && parts[2].equals("down")) {
+            int times = Integer.parseInt(parts[3]);
+            smsSimulator.setDown(times);
+            return "OK sms down " + times;
+        }
+        if (parts[0].equals("sms") && parts[1].equals("set") && (parts[2].equals("ok") || parts[2].equals("fail"))) {
+            smsSimulator.setBroken(parts[2].equals("fail"));
+            return "OK sms " + parts[2];
+        }
         // === VẬN HÀNH ===
         if (parts[0].equals("log") && parts[1].equals("show")) {
             return callLog.show();
@@ -99,6 +111,9 @@ public class ShopController {
         if (parts[0].equals("customer") && parts[1].equals("unblock")) {
             customerService.unblock(parts[2]);
             return "OK customer " + parts[2] + " unblocked";
+        }
+        if (parts[0].equals("points") && parts[1].equals("show")) {
+            return "points " + parts[2] + " " + customerService.getPoints(parts[2]);
         }
         // === PRODUCT ===
         if (parts[0].equals("product") && parts[1].equals("limit")) {

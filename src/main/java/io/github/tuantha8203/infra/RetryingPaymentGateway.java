@@ -21,6 +21,6 @@ public class RetryingPaymentGateway implements PaymentGateway {
     @Override
     public PaymentResult charge(String paymentRef, Money amount) {
         // Giữ nguyên paymentRef để cổng nhận ra đây là lần thanh toán cũ, không trừ tiền thêm lần nữa
-        return Retry.whileDown(() -> inner.charge(paymentRef, amount));
+        return Retry.whileFailing(result -> result == PaymentResult.DOWN, () -> inner.charge(paymentRef, amount));
     }
 }

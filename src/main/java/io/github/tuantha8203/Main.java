@@ -39,7 +39,12 @@ public class Main {
         PaymentService paymentService = new PaymentService(
                 List.of(withLogAndRetry(fakePay, callLog), withLogAndRetry(quickPay, callLog)),
                 List.of(new RetryingRefund(new LoggingRefund(fakePay, callLog))));
-        Notifier notifier = new LoggingNotifier(new ConsoleEmailNotifier(), "EMAIL", callLog);
+        SmsSimulator smsSimulator = new SmsSimulator();
+        // Những việc phụ sau khi đơn thay đổi, chạy theo thứ tự này
+        OrderEvents orderEvents = new OrderEvents(List.of(
+                new LoyaltyPointsListener(customerRepository),
+                new NotificationListener(new LoggingNotifier(new ConsoleEmailNotifier(), "EMAIL", callLog)),
+                new NotificationListener(new RetryingNotifier(new LoggingNotifier(new ConsoleSmsNotifier(smsSimulator), "SMS", callLog)))));
         CustomerService customerService = new CustomerService(customerRepository);
         ProductService productService = new ProductService(productRepository);
         PricingService pricingService = new PricingService(couponRepository, orderRepository, clock);
@@ -53,10 +58,10 @@ public class Main {
                         new QuantityLimitRule(productRepository),
                         new InStockRule(productRepository)),
                 List.of(new FirstOrderLimitRule(orderRepository)));
-        OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, checkoutRules, pricingService, paymentService, notifier, clock);
+        OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, checkoutRules, pricingService, paymentService, orderEvents, clock);
         ReportService reportService = new ReportService(orderRepository);
 
-        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, paymentSimulator, customerService, shopStatus, callLog, productQueryStats);
+        this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService, paymentSimulator, smsSimulator, customerService, shopStatus, callLog, productQueryStats);
     }
 
     // Log nằm trong, thử lại nằm ngoài: mỗi lần thử một dòng log. Đổi thứ tự thì chỉ còn một dòng cho kết quả cuối

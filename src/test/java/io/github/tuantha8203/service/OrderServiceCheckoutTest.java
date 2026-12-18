@@ -4,7 +4,6 @@ import io.github.tuantha8203.fake.InMemoryCartRepository;
 import io.github.tuantha8203.fake.InMemoryCouponRepository;
 import io.github.tuantha8203.fake.InMemoryOrderRepository;
 import io.github.tuantha8203.fake.InMemoryProductRepository;
-import io.github.tuantha8203.fake.RecordingNotifier;
 import io.github.tuantha8203.fake.RecordingPaymentGateway;
 import io.github.tuantha8203.model.ErrorCode;
 import io.github.tuantha8203.model.ExpressShipping;
@@ -28,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,10 +44,11 @@ class OrderServiceCheckoutTest {
     private final InMemoryOrderRepository orders = new InMemoryOrderRepository();
     private final RecordingPaymentGateway gateway = new RecordingPaymentGateway("test");
     private final PaymentService payment = new PaymentService(List.of(gateway), List.of());
-    private final RecordingNotifier notifier = new RecordingNotifier();
+    private final List<OrderEvent> published = new ArrayList<>();
+    private final OrderEvents events = new OrderEvents(List.of(published::add));
     private final PricingService pricing = new PricingService(new InMemoryCouponRepository(), orders, CLOCK);
     private final CheckoutRules rules = new CheckoutRules(List.of(new CartNotEmptyRule(), new InStockRule(products)), List.of());
-    private final OrderService orderService = new OrderService(orders, carts, products, rules, pricing, payment, notifier, CLOCK);
+    private final OrderService orderService = new OrderService(orders, carts, products, rules, pricing, payment, events, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -73,7 +74,7 @@ class OrderServiceCheckoutTest {
         assertEquals(order, orders.findById(1).orElseThrow());
         assertEquals(8, products.findBySku("SKU1").orElseThrow().getStock());
         assertEquals(List.of(), carts.findByCustomer("alice"));
-        assertEquals(List.of(new RecordingNotifier.Sent("alice", 1, new Money(330000))), notifier.sent);
+        assertEquals(List.of(new OrderEvent.OrderPlaced(order)), published);
     }
 
     @Test
@@ -87,7 +88,7 @@ class OrderServiceCheckoutTest {
         assertEquals(List.of(), orders.findAll());
         assertEquals(10, products.findBySku("SKU1").orElseThrow().getStock());
         assertEquals(1, carts.findByCustomer("alice").size());
-        assertEquals(List.of(), notifier.sent);
+        assertEquals(List.of(), published);
     }
 
     @Test
@@ -102,7 +103,7 @@ class OrderServiceCheckoutTest {
         };
 
         for (CheckoutRules blocking : List.of(new CheckoutRules(List.of(blockBefore), List.of()), new CheckoutRules(List.of(), List.of(blockAfter)))) {
-            OrderService blocked = new OrderService(orders, carts, products, blocking, pricing, payment, notifier, CLOCK);
+            OrderService blocked = new OrderService(orders, carts, products, blocking, pricing, payment, events, CLOCK);
             assertThrows(ShopException.class, () -> blocked.checkout("alice", List.of()));
         }
 

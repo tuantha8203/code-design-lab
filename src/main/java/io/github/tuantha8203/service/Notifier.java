@@ -1,11 +1,8 @@
 package io.github.tuantha8203.service;
 
-import io.github.tuantha8203.model.Money;
-
-// Báo cho khách biết chuyện xảy ra với đơn. Nghiệp vụ không cần biết gửi bằng cách nào
+// Một kênh báo tin cho khách. Nghiệp vụ không cần biết gửi bằng cách nào
 public interface Notifier {
 
-    void sendOrderConfirmation(String customer, long orderId, Money total);
-
-    void sendOrderCancellation(String customer, long orderId, Money total);
+    // Trả về true nếu đã gửi, false nếu kênh đang lỗi tạm thời
+    boolean send(OrderEvent event);
 }

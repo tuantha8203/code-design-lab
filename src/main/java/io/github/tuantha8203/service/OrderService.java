@@ -21,17 +21,17 @@ public class OrderService {
     private final CheckoutRules checkoutRules;
     private final PricingService pricingService;
     private final PaymentService paymentService;
-    private final Notifier notifier;
+    private final OrderEvents events;
     private final Clock clock;
 
-    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, CheckoutRules checkoutRules, PricingService pricingService, PaymentService paymentService, Notifier notifier, Clock clock) {
+    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, CheckoutRules checkoutRules, PricingService pricingService, PaymentService paymentService, OrderEvents events, Clock clock) {
         this.orderRepository = orderRepository;
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
         this.checkoutRules = checkoutRules;
         this.pricingService = pricingService;
         this.paymentService = paymentService;
-        this.notifier = notifier;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -71,9 +71,9 @@ public class OrderService {
             productRepository.reduceStock(line.sku(), line.quantity().value());
         }
 
-        // 7. xoá giỏ, gửi email
+        // 7. xoá giỏ, rồi báo cho những việc phụ: điểm thưởng, email... Danh sách nằm ở Main
         cartRepository.clear(customer);
-        notifier.sendOrderConfirmation(customer, savedOrder.id(), price.total());
+        events.publish(new OrderEvent.OrderPlaced(savedOrder));
 
         return savedOrder;
     }
@@ -87,22 +87,22 @@ public class OrderService {
     }
 
     /*
-     * Trả lại những gì checkout đã lấy. Thêm một việc vào checkout thì xem lại ở đây.
+     * Trả lại những gì checkout đã lấy. Thêm một việc vào checkout thì xem lại ở đây; việc phụ thì làm OrderEventListener.
      * Chưa có transaction, nên thứ tự là có chủ ý: hoàn tiền trước, để thất bại thì chưa có gì đổi; đổi trạng thái ngay sau
      * đó, để bước sau có hỏng thì cũng không hoàn tiền lần hai.
      */
     public void cancelOrder(long id) {
         Order order = getOrder(id);
-        OrderStatus cancelled = order.status().moveTo(OrderStatus.CANCELLED);
+        Order cancelled = order.withStatus(order.status().moveTo(OrderStatus.CANCELLED));
         Money total = order.price().total();
 
         // Mã cố định theo đơn, để gọi lại thì cổng nhận ra là lần hoàn tiền cũ
         paymentService.refund(order.paymentGateway(), "REFUND-" + id, total);
-        orderRepository.updateStatus(id, cancelled);
+        orderRepository.updateStatus(id, cancelled.status());
         for (OrderLine line : order.lines()) {
             productRepository.increaseStock(line.sku(), line.quantity().value());
         }
-        notifier.sendOrderCancellation(order.customer(), id, total);
+        events.publish(new OrderEvent.OrderCancelled(cancelled));
     }
 
     public Order getOrder(long id) {

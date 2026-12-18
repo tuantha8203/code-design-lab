@@ -24,4 +24,8 @@ public record Order(
     public Order withId(long newId) {
         return new Order(newId, customer, status, coupons, paymentGateway, shippingMethod, price, createdOn, lines);
     }
+
+    public Order withStatus(OrderStatus newStatus) {
+        return new Order(id, customer, newStatus, coupons, paymentGateway, shippingMethod, price, createdOn, lines);
+    }
 }

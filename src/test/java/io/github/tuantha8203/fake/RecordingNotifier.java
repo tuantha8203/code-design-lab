@@ -1,27 +1,26 @@
 package io.github.tuantha8203.fake;
 
-import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.service.Notifier;
+import io.github.tuantha8203.service.OrderEvent;
 
 import java.util.ArrayList;
 import java.util.List;
 
-// Không gửi gì cả, chỉ ghi lại để test kiểm tra
+// Không gửi gì cả, chỉ ghi lại, và trả lời theo ý của test
 public class RecordingNotifier implements Notifier {
 
-    public record Sent(String customer, long orderId, Money total) {
-    }
+    public final List<OrderEvent> calls = new ArrayList<>();
+    private List<Boolean> answers = List.of(true);
 
-    public final List<Sent> sent = new ArrayList<>();
-    public final List<Sent> cancelled = new ArrayList<>();
-
-    @Override
-    public void sendOrderConfirmation(String customer, long orderId, Money total) {
-        sent.add(new Sent(customer, orderId, total));
+    // Trả lời lần lượt từng kết quả, hết thì lặp lại kết quả cuối. Gọi trước lần send đầu tiên
+    public RecordingNotifier willAnswer(Boolean... answers) {
+        this.answers = List.of(answers);
+        return this;
     }
 
     @Override
-    public void sendOrderCancellation(String customer, long orderId, Money total) {
-        cancelled.add(new Sent(customer, orderId, total));
+    public boolean send(OrderEvent event) {
+        calls.add(event);
+        return answers.get(Math.min(calls.size(), answers.size()) - 1);
     }
 }

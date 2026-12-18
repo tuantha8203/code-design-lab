@@ -41,6 +41,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * payment set <ok|fail|random>                                       OK payment <ok|fail|random>
  * payment set down <n>                                               OK payment down <n>   (n lần gọi cổng kế tiếp lỗi tạm thời, rồi về ok)
  * payment gateway <fakepay|quickpay>                                 OK payment gateway <tên>   (mặc định fakepay)
+ * sms set <ok|fail>                                                  OK sms <ok|fail>   (mặc định ok, fail = cổng SMS sập hẳn)
+ * sms set down <n>                                                   OK sms down <n>   (n lần gửi kế tiếp lỗi tạm thời, rồi về ok)
+ * points show <khách>                                                points <khách> <điểm>   (chưa mua lần nào thì 0)
  * log show                                                           mỗi dòng một lần gọi ra ngoài, chưa có thì rỗng
  * stats product-queries                                              product-queries <số lần đọc bảng products>
  * stats reset                                                        OK stats reset
@@ -70,7 +73,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * - Đổi cổng không làm mất chế độ ok / fail / random / down đang đặt.
  * - Cổng lỗi tạm thời thì thử lại ngay, tối đa 3 lần tính cả lần đầu. Vẫn lỗi thì báo PAYMENT_FAILED. Bị từ chối thì không thử lại.
  * - Dòng log: PAY <cổng> amount=<tiền> attempt=<lần thử> <OK|DECLINED|DOWN>, REFUND giống PAY,
- *   EMAIL <confirm|cancel> <khách> order=<id> attempt=1 OK.
+ *   <EMAIL|SMS> <confirm|cancel> <khách> order=<id> attempt=<lần thử> <OK|DOWN>.
+ * - Đặt hàng xong: cộng total / 10000 điểm (làm tròn xuống), rồi gửi email, rồi SMS. Hủy đơn thì trừ lại đúng số điểm đó và
+ *   cũng báo qua hai kênh. Các việc này bị lỗi thì chỉ ghi log, đơn vẫn thành công. SMS thử lại tối đa 3 lần.
  * - Mỗi sản phẩm chỉ đọc từ database một lần cho tới khi nó thay đổi. Sản phẩm không tồn tại thì lần nào cũng đọc lại.
  * - Thanh toán thất bại: không tạo đơn, không đổi gì cả.
  * - Trạng thái đơn: PAID -> SHIPPING -> COMPLETED, PAID -> CANCELLED. Chuyển khác đi thì báo INVALID_STATUS, đơn giữ nguyên.
@@ -968,7 +973,8 @@ class MainE2ETest {
             run("checkout alice");
             assertEquals(String.join("\n",
                     "PAY fakepay amount=330000 attempt=1 OK",
-                    "EMAIL confirm alice order=1 attempt=1 OK"), run("log show"));
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
         }
 
         // ===== RETRY =====
@@ -982,7 +988,8 @@ class MainE2ETest {
                     "PAY fakepay amount=330000 attempt=1 DOWN",
                     "PAY fakepay amount=330000 attempt=2 DOWN",
                     "PAY fakepay amount=330000 attempt=3 OK",
-                    "EMAIL confirm alice order=1 attempt=1 OK"), run("log show"));
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
         }
 
         @Test
@@ -1015,7 +1022,8 @@ class MainE2ETest {
             assertEquals(String.join("\n",
                     "PAY quickpay amount=180000 attempt=1 DOWN",
                     "PAY quickpay amount=180000 attempt=2 OK",
-                    "EMAIL confirm alice order=1 attempt=1 OK"), run("log show"));
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 OK"), run("log show"));
         }
 
         // ===== CACHE =====
@@ -1199,9 +1207,11 @@ class MainE2ETest {
             assertEquals(String.join("\n",
                     "PAY fakepay amount=330000 attempt=1 OK",
                     "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 OK",
                     "REFUND fakepay amount=330000 attempt=1 DOWN",
                     "REFUND fakepay amount=330000 attempt=2 OK",
-                    "EMAIL cancel alice order=1 attempt=1 OK"), run("log show"));
+                    "EMAIL cancel alice order=1 attempt=1 OK",
+                    "SMS cancel alice order=1 attempt=1 OK"), run("log show"));
         }
 
         @Test
@@ -1224,6 +1234,92 @@ class MainE2ETest {
             run("cart add alice SKU1 10");
             run("cart add alice SKU2 5");
             assertEquals("ERROR FIRST_ORDER_LIMIT", run("checkout alice"));
+        }
+    }
+
+    @Nested
+    @DisplayName("CR6: gửi SMS và cộng điểm thưởng")
+    class Cr6NotificationsAndPoints {
+
+        @Test
+        void pointsAfterCheckout() {
+            run("cart add alice SKU1 2");
+            assertEquals("OK order 1 total=330000", run("checkout alice"));
+            assertEquals("points alice 33", run("points show alice"));
+        }
+
+        @Test
+        void pointsAccumulate() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 2 total=180000", run("checkout alice"));
+            assertEquals("points alice 51", run("points show alice"));
+        }
+
+        @Test
+        void pointsUnknownCustomer() {
+            assertEquals("points bob 0", run("points show bob"));
+        }
+
+        @Test
+        void smsFailDoesNotBreakCheckout() {
+            assertEquals("OK sms fail", run("sms set fail"));
+            run("cart add bob SKU1 1");
+            assertEquals("OK order 1 total=180000", run("checkout bob"));
+            assertEquals("order 1 bob PAID total=180000", run("order show 1"));
+            assertEquals("points bob 18", run("points show bob"));
+        }
+
+        @Test
+        void paymentFailGivesNoPoints() {
+            run("payment set fail");
+            run("cart add carol SKU1 1");
+            assertEquals("ERROR PAYMENT_FAILED", run("checkout carol"));
+            assertEquals("points carol 0", run("points show carol"));
+        }
+
+        @Test
+        void blockingKeepsPoints() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");
+            run("customer block alice");
+            assertEquals("points alice 33", run("points show alice"));
+        }
+
+        @Test
+        void cancelRemovesPoints() {
+            run("cart add alice SKU1 2");
+            run("checkout alice");                 // đơn 1: 330000 → 33 điểm
+            run("cart add alice SKU1 1");
+            run("checkout alice");                 // đơn 2: 180000 → 18 điểm
+            run("order cancel 1");
+            assertEquals("points alice 18", run("points show alice"));
+        }
+
+        @Test
+        void smsRetryGivesUp() {
+            assertEquals("OK sms down 5", run("sms set down 5"));
+            run("cart add alice SKU1 1");
+            assertEquals("OK order 1 total=180000", run("checkout alice"));
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=180000 attempt=1 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 DOWN",
+                    "SMS confirm alice order=1 attempt=2 DOWN",
+                    "SMS confirm alice order=1 attempt=3 DOWN"), run("log show"));
+        }
+
+        @Test
+        void smsRetrySucceeds() {
+            run("sms set down 1");
+            run("cart add alice SKU1 1");
+            run("checkout alice");
+            assertEquals(String.join("\n",
+                    "PAY fakepay amount=180000 attempt=1 OK",
+                    "EMAIL confirm alice order=1 attempt=1 OK",
+                    "SMS confirm alice order=1 attempt=1 DOWN",
+                    "SMS confirm alice order=1 attempt=2 OK"), run("log show"));
         }
     }
 }

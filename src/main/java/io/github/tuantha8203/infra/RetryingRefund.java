@@ -20,6 +20,6 @@ public class RetryingRefund implements Refundable {
 
     @Override
     public PaymentResult refund(String refundRef, Money amount) {
-        return Retry.whileDown(() -> inner.refund(refundRef, amount));
+        return Retry.whileFailing(result -> result == PaymentResult.DOWN, () -> inner.refund(refundRef, amount));
     }
 }

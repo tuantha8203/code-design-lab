@@ -17,4 +17,8 @@ public class CustomerService {
     public void unblock(String customer) {
         customerRepository.setBlocked(customer, false);
     }
+
+    public long getPoints(String customer) {
+        return customerRepository.findPoints(customer);
+    }
 }
