@@ -1,6 +1,9 @@
 package io.github.tuantha8203.repository;
 
+import io.github.tuantha8203.model.CouponReport;
 import io.github.tuantha8203.model.Order;
+import io.github.tuantha8203.model.ProductSales;
+import io.github.tuantha8203.model.Revenue;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -8,14 +11,13 @@ import java.util.List;
 // Số liệu cho báo cáo admin, chỉ đọc
 public interface ReportQueries {
 
-    // trả về {số đơn, tổng tiền}
-    long[] sumRevenueOn(LocalDate date);
+    Revenue sumRevenueOn(LocalDate date);
 
-    // mỗi phần tử là {sku, tổng số lượng}
-    List<String[]> topProducts(int limit);
+    // Bán nhiều xếp trước, bằng nhau thì xếp theo SKU
+    List<ProductSales> topProducts(int limit);
 
-    // mỗi phần tử là {mã, số lượt, tổng tiền giảm}
-    List<String[]> discountsByCoupon();
+    // Xếp theo mã
+    List<CouponReport> discountsByCoupon();
 
     List<Order> findAll();
 }

@@ -2,12 +2,15 @@ package io.github.tuantha8203.infra;
 
 import io.github.tuantha8203.model.AppliedCoupon;
 import io.github.tuantha8203.model.CouponCode;
+import io.github.tuantha8203.model.CouponReport;
 import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
 import io.github.tuantha8203.model.OrderStatus;
 import io.github.tuantha8203.model.PriceBreakdown;
+import io.github.tuantha8203.model.ProductSales;
 import io.github.tuantha8203.model.Quantity;
+import io.github.tuantha8203.model.Revenue;
 import io.github.tuantha8203.model.ShippingMethods;
 import io.github.tuantha8203.repository.CouponUsage;
 import io.github.tuantha8203.repository.OrderHistory;
@@ -196,31 +199,29 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, OrderH
         }
     }
 
-    // trả về {số đơn, tổng tiền}
     @Override
-    public long[] sumRevenueOn(LocalDate date) {
+    public Revenue sumRevenueOn(LocalDate date) {
         String sql = "SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orders WHERE created_on = ? AND " + NOT_CANCELLED;
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setObject(1, date);
             try (ResultSet row = statement.executeQuery()) {
                 row.next();
-                return new long[]{row.getLong(1), row.getLong(2)};
+                return new Revenue(row.getLong(1), new Money(row.getLong(2)));
             }
         } catch (SQLException e) {
             throw new RepositoryException(e);
         }
     }
 
-    // mỗi phần tử là {sku, tổng số lượng}
     @Override
-    public List<String[]> topProducts(int limit) {
+    public List<ProductSales> topProducts(int limit) {
         String sql = "SELECT sku, SUM(quantity) AS qty FROM order_lines JOIN orders ON orders.id = order_lines.order_id " + "WHERE " + NOT_CANCELLED + " GROUP BY sku ORDER BY qty DESC, sku LIMIT ?";
-        List<String[]> rows = new ArrayList<>();
+        List<ProductSales> rows = new ArrayList<>();
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, limit);
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
-                    rows.add(new String[]{row.getString("sku"), String.valueOf(row.getLong("qty"))});
+                    rows.add(new ProductSales(row.getString("sku"), row.getLong("qty")));
                 }
             }
         } catch (SQLException e) {
@@ -229,15 +230,14 @@ public class JdbcOrderRepository implements OrderRepository, CouponUsage, OrderH
         return rows;
     }
 
-    // mỗi phần tử là {mã, số lượt, tổng tiền giảm}
     @Override
-    public List<String[]> discountsByCoupon() {
+    public List<CouponReport> discountsByCoupon() {
         String sql = "SELECT order_coupons.coupon_code, COUNT(*) AS uses, SUM(order_coupons.discount) AS total_discount " + "FROM order_coupons JOIN orders ON orders.id = order_coupons.order_id " + "WHERE " + NOT_CANCELLED + " GROUP BY order_coupons.coupon_code ORDER BY order_coupons.coupon_code";
-        List<String[]> rows = new ArrayList<>();
+        List<CouponReport> rows = new ArrayList<>();
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
-                    rows.add(new String[]{row.getString("coupon_code"), String.valueOf(row.getLong("uses")), String.valueOf(row.getLong("total_discount"))});
+                    rows.add(new CouponReport(new CouponCode(row.getString("coupon_code")), row.getLong("uses"), new Money(row.getLong("total_discount"))));
                 }
             }
         } catch (SQLException e) {
