@@ -3,13 +3,13 @@ package io.github.tuantha8203.model;
 public class Product {
     private String sku;
     private String name;
-    private long price;
+    private Money price;
     private int stock;
 
     public Product() {
     }
 
-    public Product(String sku, String name, long price, int stock) {
+    public Product(String sku, String name, Money price, int stock) {
         this.sku = sku;
         this.name = name;
         this.price = price;
@@ -24,11 +24,11 @@ public class Product {
         this.stock = stock;
     }
 
-    public long getPrice() {
+    public Money getPrice() {
         return price;
     }
 
-    public void setPrice(long price) {
+    public void setPrice(Money price) {
         this.price = price;
     }
 

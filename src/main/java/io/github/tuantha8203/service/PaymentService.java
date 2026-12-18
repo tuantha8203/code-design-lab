@@ -1,5 +1,7 @@
 package io.github.tuantha8203.service;
 
+import io.github.tuantha8203.model.Money;
+
 public class PaymentService {
     private String mode = "random";
 
@@ -12,7 +14,7 @@ public class PaymentService {
     }
 
     // trả về true nếu thanh toán thành công
-    public boolean pay(long amount) {
+    public boolean pay(Money amount) {
         if (mode.equals("ok")) {
             return true;
         }

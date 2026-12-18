@@ -49,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * MÃ LỖI (in ra "ERROR <mã>")
  * PRODUCT_NOT_FOUND, OUT_OF_STOCK, CART_EMPTY, COUPON_NOT_FOUND, COUPON_EXPIRED,
  * COUPON_MIN_ORDER_NOT_MET, COUPON_ALREADY_USED, COUPON_USAGE_LIMIT_REACHED,
- * PAYMENT_FAILED, ORDER_NOT_FOUND, UNKNOWN_COMMAND
+ * PAYMENT_FAILED, ORDER_NOT_FOUND, INVALID_PRICE, INVALID_QUANTITY, INVALID_COUPON, UNKNOWN_COMMAND
  */
 class MainE2ETest {
 
@@ -104,6 +104,13 @@ class MainE2ETest {
         }
 
         @Test
+        @DisplayName("Thêm sản phẩm giá âm thì báo lỗi và không lưu")
+        void addProductWithNegativePrice() {
+            assertEquals("ERROR INVALID_PRICE", run("product add SKU9 Ao -5000 10"));
+            assertEquals("ERROR PRODUCT_NOT_FOUND", run("product show SKU9"));
+        }
+
+        @Test
         @DisplayName("Thêm vào giỏ sản phẩm không tồn tại")
         void cartAddUnknownProduct() {
             assertEquals("ERROR PRODUCT_NOT_FOUND", run("cart add alice NOPE 1"));
@@ -113,6 +120,14 @@ class MainE2ETest {
         @DisplayName("Thêm vào giỏ nhiều hơn tồn kho")
         void cartAddMoreThanStock() {
             assertEquals("ERROR OUT_OF_STOCK", run("cart add alice SKU2 6"));
+        }
+
+        @Test
+        @DisplayName("Thêm vào giỏ số lượng 0 hoặc âm thì báo lỗi và giỏ không đổi")
+        void cartAddNonPositiveQuantity() {
+            assertEquals("ERROR INVALID_QUANTITY", run("cart add alice SKU1 -5"));
+            assertEquals("ERROR INVALID_QUANTITY", run("cart add alice SKU1 0"));
+            assertEquals("ERROR CART_EMPTY", run("cart show alice"));
         }
 
         @Test
@@ -173,6 +188,26 @@ class MainE2ETest {
             run("coupon add GIAM500K FIXED 500000 0 " + FUTURE + " 0 100");
             run("cart add alice SKU1 1");
             assertEquals(breakdown(150000, 150000, 30000, 30000), run("cart show alice GIAM500K"));
+        }
+
+        @Test
+        @DisplayName("Tạo mã có số âm hoặc giảm quá 100% thì báo lỗi và không lưu")
+        void invalidCouponIsRejected() {
+            assertEquals("ERROR INVALID_COUPON", run("coupon add BAD FIXED -5000 0 " + FUTURE + " 0 100"));
+            assertEquals("ERROR INVALID_COUPON", run("coupon add BAD PERCENT 101 0 " + FUTURE + " 0 100"));
+            assertEquals("ERROR INVALID_COUPON", run("coupon add BAD PERCENT 10 -1 " + FUTURE + " 0 100"));
+            assertEquals("ERROR INVALID_COUPON", run("coupon add BAD PERCENT 10 0 " + FUTURE + " -1 100"));
+            assertEquals("ERROR INVALID_COUPON", run("coupon add BAD PERCENT 10 0 " + FUTURE + " 0 -1"));
+            run("cart add alice SKU1 1");
+            assertEquals("ERROR COUPON_NOT_FOUND", run("cart show alice BAD"));
+        }
+
+        @Test
+        @DisplayName("Mã giảm đúng 100% là hợp lệ")
+        void fullPercentCouponIsAllowed() {
+            assertEquals("OK coupon FREE", run("coupon add FREE PERCENT 100 0 " + FUTURE + " 0 100"));
+            run("cart add alice SKU1 1");
+            assertEquals(breakdown(150000, 150000, 30000, 30000), run("cart show alice FREE"));
         }
 
         @Test

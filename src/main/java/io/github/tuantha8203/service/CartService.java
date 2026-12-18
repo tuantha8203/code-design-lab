@@ -2,7 +2,11 @@ package io.github.tuantha8203.service;
 
 import io.github.tuantha8203.model.CartItem;
 import io.github.tuantha8203.model.Coupon;
+import io.github.tuantha8203.model.CouponCode;
+import io.github.tuantha8203.model.Money;
+import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.Product;
+import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.repository.CartRepository;
 import io.github.tuantha8203.repository.CouponRepository;
 import io.github.tuantha8203.repository.ProductRepository;
@@ -22,13 +26,13 @@ public class CartService {
         this.couponRepository = couponRepository;
     }
 
-    public void addToCart(String customer, String sku, int quantity) {
+    public void addToCart(String customer, String sku, Quantity quantity) {
         Product product = productRepository.findBySku(sku);
         if (product == null) {
             throw new RuntimeException("PRODUCT_NOT_FOUND");
         }
         int alreadyInCart = cartRepository.findQuantity(customer, sku);
-        if (alreadyInCart + quantity > product.getStock()) {
+        if (alreadyInCart + quantity.value() > product.getStock()) {
             throw new RuntimeException("OUT_OF_STOCK");
         }
         cartRepository.addQuantity(customer, sku, quantity);
@@ -39,18 +43,17 @@ public class CartService {
     }
 
     // couponCode có thể null (không dùng mã)
-    // trả về {subtotal, discount, shipping, total}
-    public long[] showCart(String customer, String couponCode) {
+    public PriceBreakdown showCart(String customer, CouponCode couponCode) {
         List<CartItem> items = cartRepository.findByCustomer(customer);
         if (items.isEmpty()) {
             throw new RuntimeException("CART_EMPTY");
         }
-        long subtotal = 0;
+        Money subtotal = new Money(0);
         for (CartItem item : items) {
-            Product product = productRepository.findBySku(item.getSku());
-            subtotal += product.getPrice() * item.getQuantity();
+            Product product = productRepository.findBySku(item.sku());
+            subtotal = subtotal.plus(product.getPrice().times(item.quantity().value()));
         }
-        long discount = 0;
+        Money discount = new Money(0);
         if (couponCode != null) {
             Coupon coupon = couponRepository.findByCode(couponCode);
             if (coupon == null) {
@@ -59,27 +62,23 @@ public class CartService {
             if (LocalDate.now().isAfter(coupon.getExpiresOn())) {
                 throw new RuntimeException("COUPON_EXPIRED");
             }
-            if (subtotal < coupon.getMinOrder()) {
+            if (subtotal.isLessThan(coupon.getMinOrder())) {
                 throw new RuntimeException("COUPON_MIN_ORDER_NOT_MET");
             }
             if (coupon.getType().equals("PERCENT")) {
                 // discount chính là số tiền được giảm
-                discount = subtotal * coupon.getValue() / 100;
-                // Nếu có maxDiscount và giá trị discount được tính lớn hơn giá trị maxDiscount được phép thì gán lại discount = maxDiscount
-                if (coupon.getMaxDiscount() > 0 && discount > coupon.getMaxDiscount()) {
-                    discount = coupon.getMaxDiscount();
+                discount = subtotal.percent(coupon.getValue());
+                // Có maxDiscount thì không giảm quá maxDiscount (0 nghĩa là không giới hạn)
+                if (coupon.getMaxDiscount().amount() > 0) {
+                    discount = discount.min(coupon.getMaxDiscount());
                 }
             } else if (coupon.getType().equals("FIXED")) {
-                discount = coupon.getValue();
-                // Nếu discount mà lớn hơn subtotal thì cho discount = subtotal luôn. Lúc này gọi là đơn hàng 0đ
-                if (discount > subtotal) {
-                    discount = subtotal;
-                }
+                // Không giảm quá tạm tính
+                discount = new Money(coupon.getValue()).min(subtotal);
             }
         }
-        long shipping = 30000;
-        long total = subtotal - discount + shipping;
-        return new long[]{subtotal, discount, shipping, total};
+        Money shipping = new Money(30000);
+        return new PriceBreakdown(subtotal, discount, shipping);
     }
 
 

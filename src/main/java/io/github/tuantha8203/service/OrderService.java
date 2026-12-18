@@ -7,6 +7,7 @@ import io.github.tuantha8203.repository.OrderRepository;
 import io.github.tuantha8203.repository.ProductRepository;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 public class OrderService {
@@ -28,23 +29,25 @@ public class OrderService {
     }
 
     // couponCode có thể null
-    public Order checkout(String customer, String couponCode) {
+    public Order checkout(String customer, CouponCode couponCode) {
         List<CartItem> items = cartRepository.findByCustomer(customer);
         if (items.isEmpty()) {
             throw new RuntimeException("CART_EMPTY");
         }
 
-        long subtotal = 0;
+        Money subtotal = new Money(0);
+        List<OrderLine> lines = new ArrayList<>();
         for (CartItem item : items) {
-            Product product = productRepository.findBySku(item.getSku());
-            if (product.getStock() < item.getQuantity()) {
+            Product product = productRepository.findBySku(item.sku());
+            if (product.getStock() < item.quantity().value()) {
                 throw new RuntimeException("OUT_OF_STOCK");
             }
-            subtotal += product.getPrice() * item.getQuantity();
+            subtotal = subtotal.plus(product.getPrice().times(item.quantity().value()));
+            lines.add(new OrderLine(item.sku(), item.quantity(), product.getPrice()));
         }
 
         // 3. kiểm tra mã và tính discount
-        long discount = 0;
+        Money discount = new Money(0);
         if (couponCode != null) {
             Coupon coupon = couponRepository.findByCode(couponCode);
             if (coupon == null) {
@@ -53,7 +56,7 @@ public class OrderService {
             if (LocalDate.now().isAfter(coupon.getExpiresOn())) {
                 throw new RuntimeException("COUPON_EXPIRED");
             }
-            if (subtotal < coupon.getMinOrder()) {
+            if (subtotal.isLessThan(coupon.getMinOrder())) {
                 throw new RuntimeException("COUPON_MIN_ORDER_NOT_MET");
             }
             if (orderRepository.countByCustomerAndCoupon(customer, couponCode) > 0) {
@@ -63,20 +66,18 @@ public class OrderService {
                 throw new RuntimeException("COUPON_USAGE_LIMIT_REACHED");
             }
             if (coupon.getType().equals("PERCENT")) {
-                discount = subtotal * coupon.getValue() / 100;
-                if (coupon.getMaxDiscount() > 0 && discount > coupon.getMaxDiscount()) {
-                    discount = coupon.getMaxDiscount();
+                discount = subtotal.percent(coupon.getValue());
+                if (coupon.getMaxDiscount().amount() > 0) {
+                    discount = discount.min(coupon.getMaxDiscount());
                 }
             } else if (coupon.getType().equals("FIXED")) {
-                discount = coupon.getValue();
-                if (discount > subtotal) {
-                    discount = subtotal;
-                }
+                // Không giảm quá tạm tính
+                discount = new Money(coupon.getValue()).min(subtotal);
             }
         }
 
-        long shipping = 30000;
-        long total = subtotal - discount + shipping;
+        Money shipping = new Money(30000);
+        Money total = subtotal.minus(discount).plus(shipping);
 
         // 4. thanh toán
         if (!paymentService.pay(total)) {
@@ -84,22 +85,20 @@ public class OrderService {
         }
 
         // 5. lưu đơn
-        Order order = new Order(0, customer, "PAID", couponCode, subtotal, discount, shipping, total, LocalDate.now());
-        long orderId = orderRepository.insert(order);
-        order.setId(orderId);
+        Order order = new Order(0, customer, "PAID", couponCode, subtotal, discount, shipping, total, LocalDate.now(), lines);
+        Order savedOrder = order.withId(orderRepository.insert(order));
 
         // 6. lưu dòng hàng, trừ kho
-        for (CartItem item : items) {
-            Product product = productRepository.findBySku(item.getSku());
-            orderRepository.insertLine(new OrderLine(orderId, item.getSku(), item.getQuantity(), product.getPrice()));
-            productRepository.reduceStock(item.getSku(), item.getQuantity());
+        for (OrderLine line : savedOrder.lines()) {
+            orderRepository.insertLine(savedOrder.id(), line);
+            productRepository.reduceStock(line.sku(), line.quantity().value());
         }
 
         // 7. xoá giỏ, gửi email
         cartRepository.deleteByCustomer(customer);
-        emailService.sendOrderConfirmation(customer, orderId, total);
+        emailService.sendOrderConfirmation(customer, savedOrder.id(), total);
 
-        return order;
+        return savedOrder;
     }
 
     public void shipOrder(long id) {

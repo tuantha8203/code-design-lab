@@ -1,5 +1,6 @@
 package io.github.tuantha8203.repository;
 
+import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Product;
 
 import java.sql.Connection;
@@ -20,7 +21,7 @@ public class ProductRepository {
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, product.getSku());
             statement.setString(2, product.getName());
-            statement.setLong(3, product.getPrice());
+            statement.setLong(3, product.getPrice().amount());
             statement.setInt(4, product.getStock());
             statement.executeUpdate();
         } catch (SQLException e) {
@@ -36,7 +37,7 @@ public class ProductRepository {
                 if (!row.next()) {
                     return null;
                 }
-                return new Product(row.getString("sku"), row.getString("name"), row.getLong("price"), row.getInt("stock"));
+                return new Product(row.getString("sku"), row.getString("name"), new Money(row.getLong("price")), row.getInt("stock"));
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);

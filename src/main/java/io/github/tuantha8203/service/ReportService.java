@@ -50,13 +50,13 @@ public class ReportService {
         StringBuilder sb = new StringBuilder("order_id,date,customer,subtotal,discount,shipping,total");
         for (Order order : orders) {
             sb.append("\n")
-                    .append(order.getId()).append(",")
-                    .append(order.getCreatedOn()).append(",")
-                    .append(order.getCustomer()).append(",")
-                    .append(order.getSubtotal()).append(",")
-                    .append(order.getDiscount()).append(",")
-                    .append(order.getShipping()).append(",")
-                    .append(order.getTotal());
+                    .append(order.id()).append(",")
+                    .append(order.createdOn()).append(",")
+                    .append(order.customer()).append(",")
+                    .append(order.subtotal().amount()).append(",")
+                    .append(order.discount().amount()).append(",")
+                    .append(order.shipping().amount()).append(",")
+                    .append(order.total().amount());
         }
         return sb.toString();
     }

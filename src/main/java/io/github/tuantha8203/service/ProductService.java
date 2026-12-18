@@ -1,5 +1,6 @@
 package io.github.tuantha8203.service;
 
+import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Product;
 import io.github.tuantha8203.repository.ProductRepository;
 
@@ -11,7 +12,7 @@ public class ProductService {
         this.productRepository = productRepository;
     }
 
-    public void addProduct(String sku, String name, long price, int stock) {
+    public void addProduct(String sku, String name, Money price, int stock) {
         this.productRepository.insert(new Product(sku, name, price, stock));
     }
 

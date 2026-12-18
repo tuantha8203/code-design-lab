@@ -1,6 +1,7 @@
 package io.github.tuantha8203.repository;
 
 import io.github.tuantha8203.model.CartItem;
+import io.github.tuantha8203.model.Quantity;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -18,6 +19,7 @@ public class CartRepository {
     }
 
     // Tìm số lượng của 1 sản phẩm trong giỏ hàng của 1 customer
+    // Trả về int chứ không phải Quantity, vì 0 nghĩa là chưa có trong giỏ
     public int findQuantity(String customer, String sku) {
         String sql = "SELECT quantity FROM cart_items WHERE customer = ? AND sku = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -42,7 +44,7 @@ public class CartRepository {
             statement.setString(1, customer);
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
-                    items.add(new CartItem(row.getString("customer"), row.getString("sku"), row.getInt("quantity")));
+                    items.add(new CartItem(row.getString("customer"), row.getString("sku"), new Quantity(row.getInt("quantity"))));
                 }
             }
         } catch (SQLException e) {
@@ -75,13 +77,13 @@ public class CartRepository {
     }
 
     // Thêm sản phẩm vào giỏ hàng của customer
-    public void addQuantity(String customer, String sku, int quantity) {
+    public void addQuantity(String customer, String sku, Quantity quantity) {
         // Nếu như sản phẩm đã có trong giỏ hàng, thì sẽ tăng quantity lên
         String sql = "INSERT INTO cart_items (customer, sku, quantity) VALUES (?, ?, ?) ON CONFLICT (customer, sku) DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, customer);
             statement.setString(2, sku);
-            statement.setInt(3, quantity);
+            statement.setInt(3, quantity.value());
             statement.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException(e);

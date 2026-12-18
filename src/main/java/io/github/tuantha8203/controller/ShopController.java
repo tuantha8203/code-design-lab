@@ -1,7 +1,11 @@
 package io.github.tuantha8203.controller;
 
+import io.github.tuantha8203.model.CouponCode;
+import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Order;
+import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.model.Product;
+import io.github.tuantha8203.model.Quantity;
 import io.github.tuantha8203.service.*;
 
 import java.time.LocalDate;
@@ -35,8 +39,14 @@ public class ShopController {
         if (parts[0].equals("product") && parts[1].equals("add")) {
             String sku = parts[2];
             String name = parts[3];
-            long price = Long.parseLong(parts[4]);
+            long amount = Long.parseLong(parts[4]);
             int stock = Integer.parseInt(parts[5]);
+            Money price;
+            try {
+                price = new Money(amount);
+            } catch (IllegalArgumentException e) {
+                return "ERROR INVALID_PRICE";
+            }
             productService.addProduct(sku, name, price, stock);
             return "OK product " + sku;
         }
@@ -45,19 +55,25 @@ public class ShopController {
             if (product == null) {
                 return "ERROR PRODUCT_NOT_FOUND";
             }
-            return product.getSku() + " " + product.getName() + " " + product.getPrice() + " " + product.getStock();
+            return product.getSku() + " " + product.getName() + " " + product.getPrice().amount() + " " + product.getStock();
         }
         // === CART ===
         if (parts[0].equals("cart") && parts[1].equals("add")) {
             String customer = parts[2];
             String sku = parts[3];
-            int quantity = Integer.parseInt(parts[4]);
+            int value = Integer.parseInt(parts[4]);
+            Quantity quantity;
+            try {
+                quantity = new Quantity(value);
+            } catch (IllegalArgumentException e) {
+                return "ERROR INVALID_QUANTITY";
+            }
             try {
                 cartService.addToCart(customer, sku, quantity);
             } catch (RuntimeException e) {
                 return "ERROR " + e.getMessage();
             }
-            return "OK cart " + customer + " " + sku + " " + quantity;
+            return "OK cart " + customer + " " + sku + " " + quantity.value();
         }
         if (parts[0].equals("cart") && parts[1].equals("remove")) {
             String customer = parts[2];
@@ -67,17 +83,17 @@ public class ShopController {
         }
         if (parts[0].equals("cart") && parts[1].equals("show")) {
             String customer = parts[2];
-            String couponCode = null;
+            CouponCode couponCode = null;
             if (parts.length == 4) {
-                couponCode = parts[3];
+                couponCode = new CouponCode(parts[3]);
             }
-            long[] result;
+            PriceBreakdown price;
             try {
-                result = cartService.showCart(customer, couponCode);
+                price = cartService.showCart(customer, couponCode);
             } catch (RuntimeException e) {
                 return "ERROR " + e.getMessage();
             }
-            return "subtotal=" + result[0] + "\n" + "discount=" + result[1] + "\n" + "shipping=" + result[2] + "\n" + "total=" + result[3];
+            return "subtotal=" + price.subtotal().amount() + "\n" + "discount=" + price.discount().amount() + "\n" + "shipping=" + price.shipping().amount() + "\n" + "total=" + price.total().amount();
         }
         // === COUPON ===
         if (parts[0].equals("coupon") && parts[1].equals("add")) {
@@ -88,15 +104,19 @@ public class ShopController {
             LocalDate expiresOn = LocalDate.parse(parts[6]);
             long minOrder = Long.parseLong(parts[7]);
             int maxUses = Integer.parseInt(parts[8]);
-            couponService.addCoupon(code, type, value, maxDiscount, expiresOn, minOrder, maxUses);
+            try {
+                couponService.addCoupon(new CouponCode(code), type, value, maxDiscount, expiresOn, minOrder, maxUses);
+            } catch (IllegalArgumentException e) {
+                return "ERROR INVALID_COUPON";
+            }
             return "OK coupon " + code;
         }
         // === CHECKOUT ===
         if (parts[0].equals("checkout")) {
             String customer = parts[1];
-            String couponCode = null;
+            CouponCode couponCode = null;
             if (parts.length == 3) {
-                couponCode = parts[2];
+                couponCode = new CouponCode(parts[2]);
             }
             Order order;
             try {
@@ -104,7 +124,7 @@ public class ShopController {
             } catch (RuntimeException e) {
                 return "ERROR " + e.getMessage();
             }
-            return "OK order " + order.getId() + " total=" + order.getTotal();
+            return "OK order " + order.id() + " total=" + order.total().amount();
         }
         // === ORDER ===
         if (parts[0].equals("order") && parts[1].equals("show")) {
@@ -113,7 +133,7 @@ public class ShopController {
             if (order == null) {
                 return "ERROR ORDER_NOT_FOUND";
             }
-            return "order " + order.getId() + " " + order.getCustomer() + " " + order.getStatus() + " total=" + order.getTotal();
+            return "order " + order.id() + " " + order.customer() + " " + order.status() + " total=" + order.total().amount();
         }
         if (parts[0].equals("order") && parts[1].equals("ship")) {
             long id = Long.parseLong(parts[2]);

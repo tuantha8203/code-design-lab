@@ -1,7 +1,10 @@
 package io.github.tuantha8203.repository;
 
+import io.github.tuantha8203.model.CouponCode;
+import io.github.tuantha8203.model.Money;
 import io.github.tuantha8203.model.Order;
 import io.github.tuantha8203.model.OrderLine;
+import io.github.tuantha8203.model.Quantity;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -23,14 +26,14 @@ public class OrderRepository {
     public long insert(Order order) {
         String sql = "INSERT INTO orders (customer, status, coupon_code, subtotal, discount, shipping, total, created_on) " + "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, order.getCustomer());
-            statement.setString(2, order.getStatus());
-            statement.setString(3, order.getCouponCode());
-            statement.setLong(4, order.getSubtotal());
-            statement.setLong(5, order.getDiscount());
-            statement.setLong(6, order.getShipping());
-            statement.setLong(7, order.getTotal());
-            statement.setObject(8, order.getCreatedOn());
+            statement.setString(1, order.customer());
+            statement.setString(2, order.status());
+            statement.setString(3, order.couponCode() == null ? null : order.couponCode().value());
+            statement.setLong(4, order.subtotal().amount());
+            statement.setLong(5, order.discount().amount());
+            statement.setLong(6, order.shipping().amount());
+            statement.setLong(7, order.total().amount());
+            statement.setObject(8, order.createdOn());
             try (ResultSet row = statement.executeQuery()) {
                 row.next();
                 return row.getLong("id");
@@ -40,13 +43,13 @@ public class OrderRepository {
         }
     }
 
-    public void insertLine(OrderLine line) {
+    public void insertLine(long orderId, OrderLine line) {
         String sql = "INSERT INTO order_lines (order_id, sku, quantity, unit_price) VALUES (?, ?, ?, ?)";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, line.getOrderId());
-            statement.setString(2, line.getSku());
-            statement.setInt(3, line.getQuantity());
-            statement.setLong(4, line.getUnitPrice());
+            statement.setLong(1, orderId);
+            statement.setString(2, line.sku());
+            statement.setInt(3, line.quantity().value());
+            statement.setLong(4, line.unitPrice().amount());
             statement.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException(e);
@@ -54,6 +57,8 @@ public class OrderRepository {
     }
 
     public Order findById(long id) {
+        List<OrderLine> lines = this.findLines(id);
+
         String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on " + "FROM orders WHERE id = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, id);
@@ -61,18 +66,39 @@ public class OrderRepository {
                 if (!row.next()) {
                     return null;
                 }
-                return new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), row.getString("coupon_code"), row.getLong("subtotal"), row.getLong("discount"), row.getLong("shipping"), row.getLong("total"), row.getObject("created_on", LocalDate.class));
+                return new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), toCouponCode(row.getString("coupon_code")), new Money(row.getLong("subtotal")), new Money(row.getLong("discount")), new Money(row.getLong("shipping")), new Money(row.getLong("total")), row.getObject("created_on", LocalDate.class), lines);
             }
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }
     }
 
+    // Đơn không dùng mã thì cột coupon_code là null
+    private static CouponCode toCouponCode(String value) {
+        return value == null ? null : new CouponCode(value);
+    }
+
+    private List<OrderLine> findLines(long orderId) {
+        String sql = "SELECT sku, quantity, unit_price FROM order_lines WHERE order_id = ? ORDER BY sku";
+        List<OrderLine> rows = new ArrayList<>();
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, orderId);
+            try (ResultSet row = statement.executeQuery()) {
+                while (row.next()) {
+                    rows.add(new OrderLine(row.getString("sku"), new Quantity(row.getInt("quantity")), new Money(row.getLong("unit_price"))));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        return rows;
+    }
+
     // Đếm số lượng mã giảm đã sử dụng
-    public int countByCoupon(String couponCode) {
+    public int countByCoupon(CouponCode couponCode) {
         String sql = "SELECT COUNT(*) FROM orders WHERE coupon_code = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, couponCode);
+            statement.setString(1, couponCode.value());
             try (ResultSet row = statement.executeQuery()) {
                 row.next();
                 return row.getInt(1);
@@ -83,11 +109,11 @@ public class OrderRepository {
     }
 
     // Kiểm tra xem là customer này đã sài coupon này hay chưa. Bằng cách đếm nếu > 0 thì sài rồi
-    public int countByCustomerAndCoupon(String customer, String couponCode) {
+    public int countByCustomerAndCoupon(String customer, CouponCode couponCode) {
         String sql = "SELECT COUNT(*) FROM orders WHERE customer = ? AND coupon_code = ?";
         try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, customer);
-            statement.setString(2, couponCode);
+            statement.setString(2, couponCode.value());
             try (ResultSet row = statement.executeQuery()) {
                 row.next();
                 return row.getInt(1);
@@ -124,11 +150,9 @@ public class OrderRepository {
 
     // mỗi phần tử là {sku, tổng số lượng}
     public List<String[]> topProducts(int limit) {
-        String sql = "SELECT sku, SUM(quantity) AS qty FROM order_lines "
-                + "GROUP BY sku ORDER BY qty DESC, sku LIMIT ?";
+        String sql = "SELECT sku, SUM(quantity) AS qty FROM order_lines " + "GROUP BY sku ORDER BY qty DESC, sku LIMIT ?";
         List<String[]> rows = new ArrayList<>();
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, limit);
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
@@ -143,18 +167,12 @@ public class OrderRepository {
 
     // mỗi phần tử là {mã, số lượt, tổng tiền giảm}
     public List<String[]> discountsByCoupon() {
-        String sql = "SELECT coupon_code, COUNT(*) AS uses, SUM(discount) AS total_discount "
-                + "FROM orders WHERE coupon_code IS NOT NULL "
-                + "GROUP BY coupon_code ORDER BY coupon_code";
+        String sql = "SELECT coupon_code, COUNT(*) AS uses, SUM(discount) AS total_discount " + "FROM orders WHERE coupon_code IS NOT NULL " + "GROUP BY coupon_code ORDER BY coupon_code";
         List<String[]> rows = new ArrayList<>();
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
-                    rows.add(new String[]{
-                            row.getString("coupon_code"),
-                            String.valueOf(row.getLong("uses")),
-                            String.valueOf(row.getLong("total_discount"))});
+                    rows.add(new String[]{row.getString("coupon_code"), String.valueOf(row.getLong("uses")), String.valueOf(row.getLong("total_discount"))});
                 }
             }
         } catch (SQLException e) {
@@ -164,23 +182,13 @@ public class OrderRepository {
     }
 
     public List<Order> findAll() {
-        String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on "
-                + "FROM orders ORDER BY id";
+        String sql = "SELECT id, customer, status, coupon_code, subtotal, discount, shipping, total, created_on " + "FROM orders ORDER BY id";
         List<Order> orders = new ArrayList<>();
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
-                    orders.add(new Order(
-                            row.getLong("id"),
-                            row.getString("customer"),
-                            row.getString("status"),
-                            row.getString("coupon_code"),
-                            row.getLong("subtotal"),
-                            row.getLong("discount"),
-                            row.getLong("shipping"),
-                            row.getLong("total"),
-                            row.getObject("created_on", LocalDate.class)));
+                    List<OrderLine> lines = this.findLines(row.getLong("id"));
+                    orders.add(new Order(row.getLong("id"), row.getString("customer"), row.getString("status"), toCouponCode(row.getString("coupon_code")), new Money(row.getLong("subtotal")), new Money(row.getLong("discount")), new Money(row.getLong("shipping")), new Money(row.getLong("total")), row.getObject("created_on", LocalDate.class), lines));
                 }
             }
         } catch (SQLException e) {
