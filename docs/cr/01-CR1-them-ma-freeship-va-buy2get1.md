@@ -172,6 +172,13 @@ Làm lại sau plan S2, trên nền đã có S1 (gom luật mã về một chỗ
 | Số chỗ phải sửa trong code cũ          | 6                                                                                    | 1: `switch` trong `Coupon`                                            |
 | Có phải sửa method cũ không            | Có: chèn vào giữa `showCart` và `checkout`                                           | Chỉ thêm 2 dòng vào `switch`; phần tính giá không sửa                 |
 | Thêm loại mã thứ năm tốn bao nhiêu chỗ | 2 nhánh `if` (mỗi service một nhánh), thêm cả phần phí ship nếu mã tác động phí ship | 2 file: 1 class mới và 1 dòng trong `switch`                          |
-| Bug / rủi ro                           | 1 (lệch `cart show` / `checkout` khi quên một nơi)                                   | 0; quên dòng trong `switch` thì mã giảm 0 đồng mà không báo lỗi       |
+| Bug / rủi ro                           | 1 (lệch `cart show` / `checkout` khi quên một nơi)                                   | 0; quên dòng trong `switch` thì mã giảm 0 đồng mà không báo lỗi (P1 đã sửa) |
+
+**Sau P1** (`switch` chuyển từ `Coupon` sang `DiscountFactory`):
+
+| Chỉ số                          | Trước P1                         | Sau P1                                    |
+|---------------------------------|----------------------------------|-------------------------------------------|
+| Thêm loại mã thứ năm phải chạm  | Class mới và `Coupon`            | Class mới và `DiscountFactory`            |
+| Quên đăng ký hoặc gõ sai loại   | Nhận `OK`, mã giảm 0 đồng        | `ERROR INVALID_COUPON` khi tạo mã         |
 
 Số file tăng và số dòng gần như bằng nhau. Cái được là số chỗ phải sửa trong code đang chạy đúng.
