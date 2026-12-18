@@ -2,8 +2,11 @@ package io.github.tuantha8203;
 
 import io.github.tuantha8203.config.AppConfig;
 import io.github.tuantha8203.controller.ShopController;
+import io.github.tuantha8203.infra.*;
 import io.github.tuantha8203.repository.*;
 import io.github.tuantha8203.service.*;
+
+import java.time.Clock;
 
 public class Main {
 
@@ -13,18 +16,19 @@ public class Main {
         Database database = new Database(dbUrl);
         database.migrate();
 
-        ProductRepository productRepository = new ProductRepository(database);
-        CartRepository cartRepository = new CartRepository(database);
-        CouponRepository couponRepository = new CouponRepository(database);
-        OrderRepository orderRepository = new OrderRepository(database);
+        ProductRepository productRepository = new JdbcProductRepository(database);
+        CartRepository cartRepository = new JdbcCartRepository(database);
+        CouponRepository couponRepository = new JdbcCouponRepository(database);
+        OrderRepository orderRepository = new JdbcOrderRepository(database);
 
+        Clock clock = Clock.systemDefaultZone();
         PaymentService paymentService = new PaymentService();
-        EmailService emailService = new EmailService();
+        Notifier notifier = new ConsoleEmailNotifier();
         ProductService productService = new ProductService(productRepository);
-        PricingService pricingService = new PricingService(couponRepository, orderRepository);
+        PricingService pricingService = new PricingService(couponRepository, orderRepository, clock);
         CartService cartService = new CartService(cartRepository, productRepository, pricingService);
         CouponService couponService = new CouponService(couponRepository);
-        OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, pricingService, paymentService, emailService);
+        OrderService orderService = new OrderService(orderRepository, cartRepository, productRepository, pricingService, paymentService, notifier, clock);
         ReportService reportService = new ReportService(orderRepository);
 
         this.controller = new ShopController(productService, cartService, couponService, orderService, reportService, paymentService);

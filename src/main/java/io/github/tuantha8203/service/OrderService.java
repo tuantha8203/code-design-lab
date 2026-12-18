@@ -5,6 +5,7 @@ import io.github.tuantha8203.repository.CartRepository;
 import io.github.tuantha8203.repository.OrderRepository;
 import io.github.tuantha8203.repository.ProductRepository;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,15 +17,17 @@ public class OrderService {
     private final ProductRepository productRepository;
     private final PricingService pricingService;
     private final PaymentService paymentService;
-    private final EmailService emailService;
+    private final Notifier notifier;
+    private final Clock clock;
 
-    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, PricingService pricingService, PaymentService paymentService, EmailService emailService) {
+    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, ProductRepository productRepository, PricingService pricingService, PaymentService paymentService, Notifier notifier, Clock clock) {
         this.orderRepository = orderRepository;
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
         this.pricingService = pricingService;
         this.paymentService = paymentService;
-        this.emailService = emailService;
+        this.notifier = notifier;
+        this.clock = clock;
     }
 
     // couponCode có thể null
@@ -52,7 +55,7 @@ public class OrderService {
         }
 
         // 5. lưu đơn
-        Order order = new Order(0, customer, "PAID", couponCode, price.subtotal(), price.discount(), price.shipping(), price.total(), LocalDate.now(), lines);
+        Order order = new Order(0, customer, "PAID", couponCode, price.subtotal(), price.discount(), price.shipping(), price.total(), LocalDate.now(clock), lines);
         Order savedOrder = order.withId(orderRepository.insert(order));
 
         // 6. lưu dòng hàng, trừ kho
@@ -63,7 +66,7 @@ public class OrderService {
 
         // 7. xoá giỏ, gửi email
         cartRepository.deleteByCustomer(customer);
-        emailService.sendOrderConfirmation(customer, savedOrder.id(), price.total());
+        notifier.sendOrderConfirmation(customer, savedOrder.id(), price.total());
 
         return savedOrder;
     }

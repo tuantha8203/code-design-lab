@@ -8,6 +8,7 @@ import io.github.tuantha8203.model.PriceBreakdown;
 import io.github.tuantha8203.repository.CouponRepository;
 import io.github.tuantha8203.repository.OrderRepository;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -18,10 +19,12 @@ public class PricingService {
 
     private final CouponRepository couponRepository;
     private final OrderRepository orderRepository;
+    private final Clock clock;
 
-    public PricingService(CouponRepository couponRepository, OrderRepository orderRepository) {
+    public PricingService(CouponRepository couponRepository, OrderRepository orderRepository, Clock clock) {
         this.couponRepository = couponRepository;
         this.orderRepository = orderRepository;
+        this.clock = clock;
     }
 
     // couponCode có thể null (không dùng mã)
@@ -43,7 +46,7 @@ public class PricingService {
         if (coupon == null) {
             throw new RuntimeException("COUPON_NOT_FOUND");
         }
-        if (LocalDate.now().isAfter(coupon.getExpiresOn())) {
+        if (LocalDate.now(clock).isAfter(coupon.getExpiresOn())) {
             throw new RuntimeException("COUPON_EXPIRED");
         }
         if (subtotal.isLessThan(coupon.getMinOrder())) {

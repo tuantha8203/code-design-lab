@@ -1,0 +1,28 @@
+package io.github.tuantha8203.fake;
+
+import io.github.tuantha8203.model.Product;
+import io.github.tuantha8203.repository.ProductRepository;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class InMemoryProductRepository implements ProductRepository {
+
+    private final Map<String, Product> products = new HashMap<>();
+
+    @Override
+    public void insert(Product product) {
+        products.put(product.getSku(), product);
+    }
+
+    @Override
+    public Product findBySku(String sku) {
+        return products.get(sku);
+    }
+
+    @Override
+    public void reduceStock(String sku, int quantity) {
+        Product old = products.get(sku);
+        products.put(sku, new Product(sku, old.getName(), old.getPrice(), old.getStock() - quantity));
+    }
+}

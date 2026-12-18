@@ -1,0 +1,95 @@
+package io.github.tuantha8203.service;
+
+import io.github.tuantha8203.fake.InMemoryCartRepository;
+import io.github.tuantha8203.fake.InMemoryCouponRepository;
+import io.github.tuantha8203.fake.InMemoryOrderRepository;
+import io.github.tuantha8203.fake.InMemoryProductRepository;
+import io.github.tuantha8203.fake.RecordingNotifier;
+import io.github.tuantha8203.model.Money;
+import io.github.tuantha8203.model.Order;
+import io.github.tuantha8203.model.OrderLine;
+import io.github.tuantha8203.model.Product;
+import io.github.tuantha8203.model.Quantity;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+// Unit test cho checkout (CR4). Không cần database
+class OrderServiceCheckoutTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 6, 15);
+    private static final Clock CLOCK = Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
+
+    private final InMemoryProductRepository products = new InMemoryProductRepository();
+    private final InMemoryCartRepository carts = new InMemoryCartRepository();
+    private final InMemoryOrderRepository orders = new InMemoryOrderRepository();
+    private final PaymentService payment = new PaymentService();
+    private final RecordingNotifier notifier = new RecordingNotifier();
+    private final PricingService pricing = new PricingService(new InMemoryCouponRepository(), orders, CLOCK);
+    private final OrderService orderService = new OrderService(orders, carts, products, pricing, payment, notifier, CLOCK);
+
+    @BeforeEach
+    void setUp() {
+        payment.setMode("ok");
+        products.insert(new Product("SKU1", "Ao-thun", new Money(150000), 10));
+    }
+
+    private void assertCheckoutFails(String errorCode) {
+        assertEquals(errorCode, assertThrows(RuntimeException.class, () -> orderService.checkout("alice", null)).getMessage());
+    }
+
+    @Test
+    @DisplayName("Thành công: lưu đơn, trừ kho, xóa giỏ, gửi đúng một thông báo")
+    void success() {
+        carts.addQuantity("alice", "SKU1", new Quantity(2));
+
+        Order order = orderService.checkout("alice", null);
+
+        assertEquals(1, order.id());
+        assertEquals(new Money(330000), order.total());
+        assertEquals(TODAY, order.createdOn());
+        assertEquals(List.of(new OrderLine("SKU1", new Quantity(2), new Money(150000))), order.lines());
+        assertEquals(order, orders.findById(1));
+        assertEquals(8, products.findBySku("SKU1").getStock());
+        assertEquals(List.of(), carts.findByCustomer("alice"));
+        assertEquals(List.of(new RecordingNotifier.Sent("alice", 1, new Money(330000))), notifier.sent);
+    }
+
+    @Test
+    @DisplayName("Thanh toán thất bại: không có gì thay đổi, không gửi thông báo")
+    void paymentFailed() {
+        carts.addQuantity("alice", "SKU1", new Quantity(2));
+        payment.setMode("fail");
+
+        assertCheckoutFails("PAYMENT_FAILED");
+
+        assertEquals(List.of(), orders.findAll());
+        assertEquals(10, products.findBySku("SKU1").getStock());
+        assertEquals(1, carts.findByCustomer("alice").size());
+        assertEquals(List.of(), notifier.sent);
+    }
+
+    @Test
+    @DisplayName("Giỏ rỗng")
+    void emptyCart() {
+        assertCheckoutFails("CART_EMPTY");
+    }
+
+    @Test
+    @DisplayName("Hết hàng sau khi đã bỏ vào giỏ")
+    void outOfStock() {
+        carts.addQuantity("alice", "SKU1", new Quantity(2));
+        products.reduceStock("SKU1", 9);
+
+        assertCheckoutFails("OUT_OF_STOCK");
+        assertEquals(List.of(), orders.findAll());
+    }
+}
