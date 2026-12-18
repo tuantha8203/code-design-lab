@@ -312,3 +312,5 @@ Làm lại ở plan P7. Nhánh này chưa có `report export json` (CR9), nên k
 
 `deleteByCustomer` đổi tên thành `clear`, vì giờ nó xóa cả sản phẩm lẫn cách giao đã chọn. Bản thô giữ tên cũ nên có tác dụng
 phụ ẩn.
+
+Key `"shippingMethod"` trong JSON được làm bù ở plan P13, sau khi có `report export json` (P12).
